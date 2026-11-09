@@ -608,6 +608,7 @@ refused afterwards, and their existing access token stops working when it expire
   CSRF surface.
 - **Roles**: admin endpoints are protected twice, by route (`@PreAuthorize`) and by the role in the signed token.
   The frontend's `isAdmin` only hides links.
+- **Browser headers**: the frontend (`frontend/vercel.json`) sends `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and a strict `Referrer-Policy`, so the site cannot be framed by another page. The API gets Spring Security's default headers.
 - **Errors**: no stack traces or Java messages leave the server. Browser crash reports have newlines stripped
   before they reach the log.
 - **Privacy**: data is used only to run the account; deleting an account removes everything linked to it.
