@@ -9,10 +9,10 @@ progress.
 
 | Part | Technology |
 |---|---|
-| Backend (`src/`) | Java 25, Spring Boot 4.1, Spring Security (JWT), Spring Data JPA / Hibernate, Flyway migrations, MySQL, Brevo (HTTP API or SMTP) |
+| Backend (`src/`) | Java 25, Spring Boot 4.1, Spring Security (JWT), Spring Data JPA / Hibernate, Flyway migrations, MySQL-compatible database (MySQL locally, TiDB Cloud in production), Brevo (HTTP API or SMTP) |
 | Frontend (`frontend/`) | React 19, React Router 7, Vite 8, plain CSS (no UI library) |
 | Tests | JUnit 5, Mockito, Spring Boot Test (110 backend tests) |
-| Ops | Docker, docker compose, GitHub Actions CI, Render + Vercel + Aiven (free hosting guide) |
+| Ops | Docker, docker compose, GitHub Actions CI, Render + Vercel + TiDB Cloud (free hosting guide) |
 
 ---
 
@@ -59,6 +59,7 @@ progress, earn XP and join the leaderboard.
 14. [Ideas for later](#14-ideas-for-later)
 15. [Author](#15-author)
 16. [License](#license)
+17. [Changelog](#changelog)
 
 ---
 
@@ -127,7 +128,7 @@ typequest/
 ├── .github/workflows/ci.yml       tests + frontend build on every push
 ├── .env.example                   every environment variable, with notes
 ├── DEPLOY.md                      deploying on a server you rent
-└── DEPLOY-FREE.md                 deploying on free tiers (Vercel + Render + Aiven)
+└── DEPLOY-FREE.md                 deploying on free tiers (Vercel + Render + a free MySQL-compatible database; the live site uses TiDB Cloud)
 ```
 
 ---
@@ -170,8 +171,8 @@ Everything is an environment variable; `application.properties` maps them to Spr
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `DB_URL` | `jdbc:mysql://localhost:3306/typequest_db` | JDBC URL. Must start with `jdbc:mysql://`. |
-| `DB_USERNAME`, `DB_PASSWORD` | – | Database login. |
+| `DB_URL` | `jdbc:mysql://localhost:3306/typequest_db` | JDBC URL. Must start with `jdbc:mysql://`. For TiDB Cloud: `jdbc:mysql://<tidb-host>:4000/typequest?sslMode=VERIFY_IDENTITY`. |
+| `DB_USERNAME`, `DB_PASSWORD` | – | Database login. TiDB Cloud usernames carry a prefix, for example `abc123.root`; use the full name. |
 | `DB_POOL_SIZE` | `5` | Maximum database connections. |
 | `JPA_DDL_AUTO` | `validate` | `validate` (default): Hibernate only checks that the tables match the code; Flyway builds and changes the tables. `update` lets Hibernate change tables itself (not recommended). |
 | `FLYWAY_ENABLED` | `true` | Set `false` only to switch the migrations off. |
@@ -234,10 +235,12 @@ DTO classes in `dto/` define the JSON in and out, with validation annotations.
 ### 5.3 Repositories (`repository/`)
 
 Spring Data interfaces; Spring writes the SQL from the method names. The ones with extra behaviour:
-`UserRepository.findByEmailForUpdate` takes a **pessimistic write lock** so two simultaneous logins cannot both
-miss the failed-attempt counter; `RefreshTokenRepository.findByTokenHashForUpdate` and
-`EmailTokenRepository.findByTokenHashForUpdate` lock a token row while it is used, so a token cannot be spent
-twice; `UserRepository.findTop100…BannedFalse…` powers the leaderboard.
+`UserRepository.findByEmailForUpdate` locks the user row (`SELECT ... FOR UPDATE`) so two simultaneous logins
+cannot both miss the failed-attempt counter; `RefreshTokenRepository.findByTokenHashForUpdate`,
+`PasswordResetTokenRepository.findByTokenHashForUpdate` and `EmailTokenRepository.findByTokenHashForUpdate` lock a
+token row while it is used, so a token cannot be spent twice. These are **native** queries rather than JPA
+`@Lock(PESSIMISTIC_WRITE)`: Hibernate would generate `for update of <alias>`, which MySQL accepts but TiDB
+misreads as a table name (see Troubleshooting). The native form locks the same rows on both databases; `UserRepository.findTop100…BannedFalse…` powers the leaderboard.
 
 ### 5.4 Services (`service/`)
 
@@ -384,6 +387,21 @@ erDiagram
   users clash:
   `SELECT LOWER(username), COUNT(*) FROM users GROUP BY LOWER(username) HAVING COUNT(*) > 1;`
 - Backups: `scripts/backup.sh` (daily dump, keeps 30 days) and `scripts/restore.sh` for the docker-compose setup.
+- **Production database: TiDB Cloud Starter (MySQL 8.0 compatible).** It replaced Aiven MySQL in December 2026 after
+  Aiven ended its free plan. The schema, entities and Flyway migrations are unchanged; the imported
+  `flyway_schema_history` table lets Flyway report "up to date" on the new host.
+- **Moving a database (any MySQL to TiDB).** Dump with `--result-file` (PowerShell's `>` writes UTF-16), create the
+  empty database, import with UTF-8 because TiDB does not support the Windows console charset `cp850`:
+  ```bash
+  mysqldump -h <old-host> -P <port> -u <user> -p --ssl-mode=REQUIRED --set-gtid-purged=OFF \
+    --no-tablespaces --routines --result-file=typequest-backup.sql <database>
+  # in TiDB: CREATE DATABASE typequest;
+  mysql -h <tidb-host> -P 4000 -u "<tidb-user>" -p --ssl-mode=REQUIRED \
+    --default-character-set=utf8mb4 typequest -e "source typequest-backup.sql"
+  ```
+  Then change `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` on the host and redeploy. Keep dump files private (they
+  contain user data) and out of git.
+- **Backing up TiDB:** the same `mysqldump` command with the TiDB host, port 4000 and a dated `--result-file`.
 
 ---
 
@@ -641,7 +659,8 @@ Run the same checks yourself before releasing: `./mvnw test`, then in `frontend/
 ## 12. Deploying
 
 - **Free, no domain**: follow **[DEPLOY-FREE.md](DEPLOY-FREE.md)** – Vercel (frontend), Render (backend),
-  Aiven (MySQL), Brevo (email).
+  a free MySQL-compatible database (the live site uses TiDB Cloud Starter), Brevo (email). Where that guide says
+  Aiven, use the TiDB values from section 4 instead.
 - **Your own server**: **[DEPLOY.md](DEPLOY.md)** – `docker compose up`, Caddy for HTTPS, nightly backups.
 
 Every deployment needs the same four things: the JWT secret, the database, the CORS list, and the two
@@ -654,7 +673,11 @@ frontend-address variables used in emails.
 | Symptom | Cause and fix |
 |---|---|
 | Browser console: *blocked by CORS policy* / login says "Failed to fetch" | The website address is not in `TYPEQUEST_CORS_ALLOWED_ORIGINS`. Add it (Vercel previews: use a pattern such as `https://typequest-*-you.vercel.app`). |
-| Backend log: *Driver … claims to not accept jdbcUrl* | `DB_URL` does not start with `jdbc:mysql://`. Use `jdbc:mysql://HOST:PORT/DBNAME?sslMode=REQUIRED`, not the provider's `mysql://user:pass@…` URI. |
+| Backend log: *Malformed database URL, failed to parse the main URL sections* or *Driver … claims to not accept jdbcUrl* | `DB_URL` does not start with `jdbc:mysql://`. Use `jdbc:mysql://HOST:PORT/DBNAME?sslMode=REQUIRED`, not the provider's `mysql://user:pass@…` URI. |
+| Login fails with *Table 'typequest.u1_0' doesn't exist* (or similar alias name) on TiDB | A JPA `@Lock(PESSIMISTIC_WRITE)` query produced `for update of <alias>`, which TiDB does not understand. Use a native `SELECT * FROM <table> WHERE ... FOR UPDATE` query instead (as the lock methods in section 5.3 now do). |
+| `mysql` import: *Unsupported charset cp850* | The Windows client sent its console charset. Add `--default-character-set=utf8mb4`. Re-running the import is safe: the dump drops each table first. |
+| `mysql`/`mysqldump`: *CA certificate is required if ssl-mode is VERIFY_CA or VERIFY_IDENTITY* | The command-line client has no CA file. For a one-off dump or import use `--ssl-mode=REQUIRED` (still encrypted). The Java API verifies TiDB with its own trust store, so `sslMode=VERIFY_IDENTITY` in `DB_URL` works. |
+| `mysql`: *ERROR 1045 Access denied* with TiDB | Wrong or retyped password, or a username without its prefix. Reset the password in TiDB Cloud (Connect) and paste it. |
 | Render: *Port scan timeout* | The app did not finish starting (often an earlier error in the log, or a too-slow start on a tiny CPU). Read the lines above it. |
 | First request takes a minute | Free hosts sleep after idle time. The site wakes the server when opened; a monitor pinging `/actuator/health` every 5 minutes avoids it. |
 | Friends are asked to sign in to Vercel | Deployment Protection on a deployment-specific URL. Share the production domain, or turn off Vercel Authentication. |
@@ -696,14 +719,26 @@ Found a bug or have an idea? Open an issue on the
 Released under the [MIT License](LICENSE). You may use, copy and change the code, as long as the licence
 notice stays with it.
 
+## Changelog
+
+**December 2026: database moved from Aiven to TiDB Cloud**
+- Aiven ended its free MySQL plan, so production now runs on TiDB Cloud Starter (MySQL-compatible, TLS on port 4000).
+- Existing data was migrated with `mysqldump` and `mysql` (17 users and 92 game results carried over).
+- Lock queries (`findByEmailForUpdate`, `findByTokenHashForUpdate` in the refresh-token, password-reset and
+  email-token repositories) changed from JPA `PESSIMISTIC_WRITE` to native `SELECT ... FOR UPDATE`, because TiDB
+  rejects Hibernate's `for update of <alias>`. Behaviour is the same; method names and services are unchanged.
+- `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` on Render now point at TiDB. Docs updated: tech table, configuration,
+  database, deploying, troubleshooting and performance notes.
+
 ## Performance
 
 - `scripts/api-benchmark.mjs` measures the live API (cold start, login, p50/p95 per endpoint, ten users at once):
   `node scripts/api-benchmark.mjs https://typequest-api.onrender.com you@example.com YourPassword`
   (use a normal player account; the API returns the login token as `token`, and the script reads both names).
+- *The figures in this section were measured while the database was on Aiven (Bangalore). The database is now on TiDB Cloud in Singapore; re-run the benchmark for current numbers.*
 - First benchmark (free Render plan, database on Aiven): health check about 0.7 s, `/api/lessons` about 2.2 s, login about 2.2 s, ten simultaneous users about 2 requests/sec. Two simple reads costing about 1.4 s more than the health check points at database round-trip latency, and the regions confirmed it: the API ran in Render's Oregon region while the Aiven database is in Bangalore. The fix is to run the API in Render's Singapore region (see "Moving the API to another region" in [DEPLOY-FREE.md](DEPLOY-FREE.md)) and to add the MySQL driver options below.
 - After moving the API to Render's Singapore region (next to the Bangalore database): health check about 0.15 s, `/api/lessons` about 0.4 s, leaderboard about 0.16 s, other signed-in reads about 0.3 to 0.4 s, and 20 to 30 requests/sec with ten users at once, with no failures. A read that runs inside a `@Transactional(readOnly = true)` method costs about 0.16 s more than a single query without one (extra begin/commit round trips to the database), which the MySQL driver options below reduce. Adding `useLocalTransactionState=true` (it stops the driver sending a separate `COMMIT` after every read) cut those reads by about 70 to 95 ms each: lesson-progress count 320 to 237 ms, `/api/users/me` 403 to 309 ms, achievements 319 to 233 ms, history 310 to 240 ms, lessons 401 to 319 ms, leaderboard 160 to 113 ms.
 - The login rate limit works as designed: a third login within a short time from the same address returns 429.
-- Optional `DB_URL` options that cut the number of statements the MySQL driver sends per request (add to the end of the Aiven URL on Render): `cacheServerConfiguration=true&elideSetAutoCommits=true&useLocalSessionState=true&alwaysSendSetIsolation=false&readOnlyPropagatesToServer=false&useLocalTransactionState=true`.
+- Optional `DB_URL` options that cut the number of statements the MySQL driver sends per request (add to the end of `DB_URL` on Render; measured on Aiven, re-check on TiDB): `cacheServerConfiguration=true&elideSetAutoCommits=true&useLocalSessionState=true&alwaysSendSetIsolation=false&readOnlyPropagatesToServer=false&useLocalTransactionState=true`.
 - `V3__performance_indexes.sql` adds indexes for the leaderboard (`users`), the per-player history and chart, and the admin games list (`game_results`).
 - The biggest delay is the free Render plan sleeping after about 15 minutes idle; an UptimeRobot ping on `/actuator/health` keeps it awake.
