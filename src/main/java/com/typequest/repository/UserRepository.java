@@ -18,8 +18,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByEmail(String email);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT u FROM User u WHERE u.email = :email")
+    @Query(value = "SELECT * FROM users WHERE email = :email FOR UPDATE", nativeQuery = true)
     Optional<User> findByEmailForUpdate(@Param("email") String email);
 
     boolean existsByEmail(String email);

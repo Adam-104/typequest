@@ -17,14 +17,8 @@ public interface PasswordResetTokenRepository
 
     List<PasswordResetToken> findAllByUser_IdAndUsedFalse(Long userId);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
-       SELECT t
-       FROM PasswordResetToken t
-       WHERE t.tokenHash = :tokenHash
-       """)
-    Optional<PasswordResetToken> findByTokenHashForUpdate(
-            @Param("tokenHash") String tokenHash);
+    @Query(value = "SELECT * FROM password_reset_tokens WHERE token_hash = :tokenHash FOR UPDATE", nativeQuery = true)
+    Optional<PasswordResetToken> findByTokenHashForUpdate(@Param("tokenHash") String tokenHash);
 
     // Account deletion
     void deleteAllByUser_Id(Long userId);
