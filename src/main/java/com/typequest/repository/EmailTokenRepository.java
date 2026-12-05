@@ -12,8 +12,7 @@ import java.util.Optional;
 
 public interface EmailTokenRepository extends JpaRepository<EmailToken, Long> {
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT t FROM EmailToken t WHERE t.tokenHash = :tokenHash")
+    @Query(value = "SELECT * FROM email_tokens WHERE token_hash = :tokenHash FOR UPDATE", nativeQuery = true)
     Optional<EmailToken> findByTokenHashForUpdate(@Param("tokenHash") String tokenHash);
 
     List<EmailToken> findAllByUser_IdAndPurposeAndUsedFalse(Long userId, String purpose);
