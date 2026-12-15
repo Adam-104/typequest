@@ -123,10 +123,15 @@
     box-shadow: 0 22px 30px -26px rgba(var(--shadow-rgb), 0.8);
 }
 
+.kc--paper .kc-passage-wrap {
+    --kc-fs: clamp(1.2rem, 2.1vw, 1.75rem);
+    --kc-lh: 2;
+}
+
 .kc--paper .kc-passage {
     font-family: var(--font-type);
-    font-size: clamp(1.2rem, 2.1vw, 1.75rem);
-    line-height: 2;
+    font-size: var(--kc-fs);
+    line-height: var(--kc-lh);
     color: var(--ink-faint);
 }
 
