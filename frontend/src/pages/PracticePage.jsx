@@ -1,4 +1,5 @@
 import {useCallback, useEffect, useMemo, useState} from 'react';
+import useCaretInView from '../hooks/useCaretInView';
 import RotateButton from '../components/RotateButton';
 import {useNavigate} from 'react-router-dom';
 
@@ -120,6 +121,8 @@ export default function PracticePage() {
         }),
         [target, typed, phase],
     );
+
+    useCaretInView(typed.length, phase !== 'finished');
 
     return (
         <main className="kc kc--paper kc--practice pr-page">

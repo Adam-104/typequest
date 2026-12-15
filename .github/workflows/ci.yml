@@ -53,6 +53,10 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+      - name: CSP allows the inline theme script
+        run: node scripts/check-csp.mjs
+      - name: Dependency audit (high severity)
+        run: npm audit --audit-level=high
 
   docker:
     # Makes sure both images still build.

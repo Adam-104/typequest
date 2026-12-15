@@ -21,6 +21,13 @@ import java.util.stream.Collectors;
 @Service
 public class GameService {
 
+    /**
+     * Games that earn XP per player in any rolling 24 hours. Further games are
+     * still saved (history, best scores) but give no XP, so a script cannot
+     * farm the leaderboard even with plausible-looking numbers.
+     */
+    static final int MAX_XP_GAMES_PER_DAY = 100;
+
     private final GameRepository gameRepository;
     private final UserRepository userRepository;
     private final XpService xpService;
@@ -77,12 +84,21 @@ public class GameService {
         gameResult.setUser(user);
         gameResult.setPlayedAt(LocalDateTime.now());
 
-        // Calculate and award game XP.
-        int gameXp = xpService.calculateXp(
-                request.getWpm(),
-                request.getAccuracy(),
-                request.getDifficulty()
+        // Daily cap: count this player's games in the last 24 hours
+        // (before this one is saved). Over the cap the game earns no XP.
+        long gamesLast24h = gameRepository.countByUser_IdAndPlayedAtAfter(
+                userId,
+                LocalDateTime.now().minusHours(24)
         );
+
+        // Calculate and award game XP.
+        int gameXp = gamesLast24h >= MAX_XP_GAMES_PER_DAY
+                ? 0
+                : xpService.calculateXp(
+                        request.getWpm(),
+                        request.getAccuracy(),
+                        request.getDifficulty()
+                );
 
         xpService.awardXp(user, gameXp);
 

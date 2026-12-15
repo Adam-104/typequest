@@ -111,6 +111,17 @@ public class SecurityConfig {
                 // Preserve the existing stateless JWT security design.
                 .csrf(AbstractHttpConfigurer::disable)
 
+                // The API only returns JSON, so it needs no scripts, styles,
+                // images or framing. Spring Security already adds nosniff,
+                // cache and frame-deny headers; these tighten the rest.
+                .headers(headers -> headers
+                        .contentSecurityPolicy(csp -> csp.policyDirectives(
+                                "default-src 'none'; frame-ancestors 'none'"))
+                        .referrerPolicy(referrer -> referrer.policy(
+                                org.springframework.security.web.header.writers
+                                        .ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
+                )
+
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(
                                 SessionCreationPolicy.STATELESS

@@ -1,4 +1,5 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import useCaretInView from '../../hooks/useCaretInView';
 import {useNavigate} from 'react-router-dom';
 
 import useGameSubmission from '../../hooks/useGameSubmission';
@@ -264,6 +265,8 @@ export default function PassageArena({config}) {
         }),
         [passage, typed, phase],
     );
+
+    useCaretInView(typed.length, phase === 'playing');
 
     const announcement = phase === 'finished' && result
         ? `Finished. ${result.wpm} words per minute, ${result.accuracy} percent accuracy.`

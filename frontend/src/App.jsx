@@ -1,6 +1,7 @@
 import './App.css';
 import './styles/mobile-nav.css';
 import {useEffect, useRef, useState} from 'react';
+import AuthLoading from './components/AuthLoading.jsx';
 import {Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams} from 'react-router-dom';
 import {useAuth} from './context/AuthContext';
 import {usePlayer} from './context/PlayerContext';
@@ -620,7 +621,7 @@ function Dashboard() {
     const hasGames = history.length > 0;
 
     return (
-        <main className="dashboard" id="home">
+        <main className="dashboard">
             <PageHeader section="Overview"/>
 
             <section className="welcome-section">
@@ -773,10 +774,7 @@ function ProtectedLayout({ children }) {
 
     if (loading) {
         return (
-            <div className="auth-loading">
-                <h2>Loading TypeQuest...</h2>
-                <p>Preparing your typing adventure.</p>
-            </div>
+            <AuthLoading/>
         );
     }
 
@@ -799,10 +797,7 @@ function ProtectedRoute({children}) {
 
     if (loading) {
         return (
-            <div className="auth-loading">
-                <h2>Loading TypeQuest...</h2>
-                <p>Preparing your typing adventure.</p>
-            </div>
+            <AuthLoading/>
         );
     }
 
@@ -819,9 +814,7 @@ function AdminRoute({children}) {
 
     if (loading) {
         return (
-            <div className="auth-loading">
-                <h2>Loading TypeQuest...</h2>
-            </div>
+            <AuthLoading/>
         );
     }
 
@@ -834,10 +827,7 @@ function TryRoute({children}) {
 
     if (loading) {
         return (
-            <div className="auth-loading">
-                <h2>Loading TypeQuest...</h2>
-                <p>Preparing your typing adventure.</p>
-            </div>
+            <AuthLoading/>
         );
     }
 
@@ -859,10 +849,7 @@ function HomeRoute() {
 
     if (loading) {
         return (
-            <div className="auth-loading">
-                <h2>Loading TypeQuest...</h2>
-                <p>Preparing your typing adventure.</p>
-            </div>
+            <AuthLoading/>
         );
     }
 
@@ -876,10 +863,7 @@ function GuestRoute({children}) {
 
     if (loading) {
         return (
-            <div className="auth-loading">
-                <h2>Loading TypeQuest...</h2>
-                <p>Preparing your typing adventure.</p>
-            </div>
+            <AuthLoading/>
         );
     }
 
@@ -890,9 +874,45 @@ function GuestRoute({children}) {
     return children;
 }
 
+// First Tab stop on every page. Gives <main> an id so the link has a target.
+function SkipLink() {
+    useEffect(() => {
+        // Pages mount <main> at different times (after auth checks), so watch for it.
+        const tag = () => {
+            const main = document.querySelector('main');
+            if (main && main.id !== 'main') {
+                main.id = 'main';
+            }
+        };
+        tag();
+        const observer = new MutationObserver(tag);
+        observer.observe(document.getElementById('root'), {childList: true, subtree: true});
+
+        return () => observer.disconnect();
+    }, []);
+
+    return (
+        <a
+            className="skip-link"
+            href="#main"
+            onClick={(event) => {
+                const main = document.querySelector('main');
+                if (main) {
+                    event.preventDefault();
+                    main.setAttribute('tabindex', '-1');
+                    main.focus();
+                }
+            }}
+        >
+            Skip to main content
+        </a>
+    );
+}
+
 function App() {
     return (
         <>
+        <SkipLink/>
         <TitleManager/>
         <RotatePrompt/>
         <Routes>

@@ -1,4 +1,5 @@
 import {useCallback, useEffect, useMemo, useState} from 'react';
+import useCaretInView from '../hooks/useCaretInView';
 import RotateButton from '../components/RotateButton';
 import {Link, Navigate, useNavigate, useParams} from 'react-router-dom';
 
@@ -161,6 +162,8 @@ function Lesson({lesson}) {
         }),
         [target, typed, phase],
     );
+
+    useCaretInView(typed.length, stage === 'drill' && phase !== 'finished');
 
     const nextChar = phase === 'finished' ? '' : target[typed.length] ?? '';
     const hint = phase === 'finished' ? '' : fingerHint(nextChar);

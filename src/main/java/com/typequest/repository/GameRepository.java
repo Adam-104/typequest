@@ -23,6 +23,9 @@ public interface GameRepository extends JpaRepository<GameResult, Long> {
     // Retrieve total number of games played by the user
     long countByUser_Id(Long userId);
 
+    // Used for the daily XP cap
+    long countByUser_IdAndPlayedAtAfter(Long userId, LocalDateTime since);
+
     // Admin area
     Page<GameResult> findAllByOrderByPlayedAtDesc(Pageable pageable);
 

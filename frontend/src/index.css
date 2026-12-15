@@ -16,7 +16,7 @@
     --sheet-2: #f5eedb;
     --ink: #201b15;
     --ink-soft: #4b4237;
-    --muted: #7b705f;
+    --muted: #695f50;
     --rule: #d6c8a8;
     --rule-strong: #b9a984;
     --ribbon: #b3321f;
@@ -171,4 +171,27 @@ textarea:focus-visible {
 ::selection {
     background: var(--ribbon);
     color: var(--sheet);
+}
+
+/* Keyboard users: first Tab reveals a link that jumps past the navigation. */
+.skip-link {
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    z-index: 1000;
+    padding: 10px 16px;
+    background: var(--ink, #1c1a17);
+    color: #fff;
+    font-weight: 700;
+    text-decoration: none;
+    border-radius: 6px;
+    transform: translateY(-200%);
+}
+
+.skip-link:focus {
+    transform: none;
+}
+
+main:focus {
+    outline: none;
 }
