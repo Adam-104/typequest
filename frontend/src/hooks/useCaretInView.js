@@ -1,33 +1,23 @@
-import {useEffect, useRef} from 'react';
+import {useEffect} from 'react';
 
-// The passage sits in a small window of a few lines (see .kc-passage-wrap).
-// Whenever the caret moves to a new line, glide the text up by exactly one
-// line so the line being typed stays in the same spot. The keyboard and the
-// stats never move, and nobody has to scroll.
+// Keeps the character being typed inside a comfortable band of the screen.
+// When it drifts into the bottom (or top) of the window, scroll so the current
+// line sits about 40% from the top. That only happens once per line, so typing
+// is never interrupted and nobody has to reach for the mouse mid-lesson.
 export default function useCaretInView(position, active = true) {
-    const lastLine = useRef(-1);
-
     useEffect(() => {
-        if (!active) {
-            lastLine.current = -1;
-            return;
-        }
+        if (!active) return;
 
         const caret = document.querySelector('.kc-ch.is-current');
-        const wrap = caret?.closest('.kc-passage-wrap');
-        if (!caret || !wrap) return;
+        if (!caret) return;
 
-        const line = caret.offsetTop;
-        if (line === lastLine.current) return;
-        lastLine.current = line;
+        const rect = caret.getBoundingClientRect();
+        const height = window.innerHeight;
+        const lowest = height * 0.7;
+        const highest = height * 0.15;
 
-        const lineHeight = caret.offsetHeight ? parseFloat(getComputedStyle(caret.parentElement).lineHeight) : 0;
-        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-        // Keep one finished line above the caret as context.
-        wrap.scrollTo({
-            top: Math.max(0, line - (lineHeight || 0)),
-            behavior: reduced ? 'auto' : 'smooth',
-        });
+        if (rect.bottom > lowest || rect.top < highest) {
+            window.scrollBy({top: rect.top - height * 0.4, behavior: 'auto'});
+        }
     }, [position, active]);
 }
