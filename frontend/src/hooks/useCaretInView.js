@@ -1,23 +1,26 @@
-import {useEffect} from 'react';
+import {useLayoutEffect} from 'react';
 
-// Keeps the character being typed inside a comfortable band of the screen.
-// When it drifts into the bottom (or top) of the window, scroll so the current
-// line sits about 40% from the top. That only happens once per line, so typing
-// is never interrupted and nobody has to reach for the mouse mid-lesson.
+// The passage sits in a small window of a few lines (see .kc-passage-wrap).
+// Each time the caret moves, slide the text so the line being typed stays on
+// the second row. The text is moved with a CSS transform (not the browser's
+// scrolling), so nothing in the browser can cancel or undo the move.
 export default function useCaretInView(position, active = true) {
-    useEffect(() => {
+    useLayoutEffect(() => {
         if (!active) return;
 
         const caret = document.querySelector('.kc-ch.is-current');
-        if (!caret) return;
+        const wrap = caret?.closest('.kc-passage-wrap');
+        const passage = wrap?.querySelector('.kc-passage');
+        if (!caret || !wrap || !passage) return;
 
-        const rect = caret.getBoundingClientRect();
-        const height = window.innerHeight;
-        const lowest = height * 0.7;
-        const highest = height * 0.15;
+        // Some browsers scroll a hidden-overflow box to reveal a focused input.
+        if (wrap.scrollTop !== 0) wrap.scrollTop = 0;
 
-        if (rect.bottom > lowest || rect.top < highest) {
-            window.scrollBy({top: rect.top - height * 0.4, behavior: 'auto'});
-        }
+        const measured = parseFloat(getComputedStyle(passage).lineHeight);
+        const lineHeight = Number.isFinite(measured) ? measured : caret.offsetHeight * 1.8;
+        const maxShift = Math.max(0, passage.offsetHeight - wrap.clientHeight);
+        const shift = Math.min(maxShift, Math.max(0, caret.offsetTop - lineHeight));
+
+        passage.style.transform = `translateY(${-shift}px)`;
     }, [position, active]);
 }

@@ -2,6 +2,7 @@ import './App.css';
 import './styles/mobile-nav.css';
 import {useEffect, useRef, useState} from 'react';
 import AuthLoading from './components/AuthLoading.jsx';
+import {warmUpServer} from './utils/warmUp.js';
 import {Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams} from 'react-router-dom';
 import {useAuth} from './context/AuthContext';
 import {usePlayer} from './context/PlayerContext';
@@ -909,9 +910,34 @@ function SkipLink() {
     );
 }
 
+// While the session is restored (and the free server may be asleep) show the
+// loading screen. If the player started the mini-game we keep it on screen
+// until they choose to continue, even after the server answers.
+function StartupGate({children}) {
+    const {loading} = useAuth();
+    const [engaged, setEngaged] = useState(false);
+    const [dismissed, setDismissed] = useState(false);
+
+    if (loading || (engaged && !dismissed)) {
+        return (
+            <AuthLoading
+                ready={!loading}
+                onEngaged={() => setEngaged(true)}
+                onContinue={() => setDismissed(true)}
+            />
+        );
+    }
+
+    return children;
+}
+
 function App() {
+    useEffect(() => {
+        warmUpServer();
+    }, []);
+
     return (
-        <>
+        <StartupGate>
         <SkipLink/>
         <TitleManager/>
         <RotatePrompt/>
@@ -1071,7 +1097,7 @@ function App() {
 
             <Route path="*" element={<NotFoundPage/>}/>
         </Routes>
-        </>
+        </StartupGate>
     );
 }
 

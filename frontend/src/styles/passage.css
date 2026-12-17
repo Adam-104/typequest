@@ -286,3 +286,15 @@
         margin-left: 0;
     }
 }
+
+/* The text slides up one line at a time (see useCaretInView). */
+.kc-passage-wrap .kc-passage {
+    transition: transform 0.25s ease-out;
+    will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .kc-passage-wrap .kc-passage {
+        transition: none;
+    }
+}
