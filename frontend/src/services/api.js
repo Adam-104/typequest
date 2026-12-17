@@ -1,6 +1,16 @@
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
 
+// The server sends times such as "2026-12-17T04:07:32" without a zone, and
+// they are always UTC. Without a marker the browser would read them as local
+// time and show the wrong hour. Adding "Z" makes `new Date(...)` convert them
+// to the player's own time zone everywhere (history, charts, streaks).
+const ZONELESS_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?$/;
+
+function reviveServerTime(_key, value) {
+  return typeof value === 'string' && ZONELESS_TIME.test(value) ? `${value}Z` : value;
+}
+
 export async function apiRequest(
   endpoint,
   { method = 'GET', body, token, headers = {} } = {},
@@ -38,7 +48,7 @@ export async function apiRequest(
 
   if (responseText) {
     try {
-      data = JSON.parse(responseText);
+      data = JSON.parse(responseText, reviveServerTime);
     } catch {
       data = { message: responseText };
     }
