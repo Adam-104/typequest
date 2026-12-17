@@ -1490,3 +1490,21 @@ h3 {
 .runner__btn--go {
     margin-top: 6px;
 }
+
+.runner {
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.runner__canvas {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+}
+
+.runner__note {
+    margin: 12px 0 0;
+    font-size: 0.85rem;
+    color: var(--muted);
+    text-align: center;
+}

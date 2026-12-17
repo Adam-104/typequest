@@ -1,30 +1,34 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {commonWords} from '../data/words.js';
 
-// A tiny offline game for the "server is waking up" wait. Words run at the
-// keycap: type the nearest word to jump over it. It never calls the API, so it
-// works while the server is still asleep.
+// A tiny offline game for the "server is waking up" wait. It never calls the
+// API, so it works while the server is still asleep.
+//   Computers: words run at the keycap, type the nearest word to jump over it.
+//   Phones and tablets: no keyboard to type on, so tap anywhere to jump.
 
-const WIDTH = 720;
-const HEIGHT = 230;
-const GROUND = 176;
-const PLAYER_X = 96;
-const PLAYER_SIZE = 34;
 const BEST_KEY = 'typequest_runner_best';
-
 const WORDS = commonWords.filter((word) => /^[a-z]{3,7}$/.test(word));
 
-function readBest() {
+const MODES = {
+    type: {w: 720, h: 230, ground: 176, playerX: 96, player: 34, block: 38, blockW: 30, peak: 78, jumpTime: 0.62, font: 20},
+    tap: {w: 360, h: 230, ground: 176, playerX: 52, player: 34, block: 34, blockW: 28, peak: 92, jumpTime: 0.75, font: 15},
+};
+
+function isTouchDevice() {
+    return typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+}
+
+function readBest(mode) {
     try {
-        return Number(localStorage.getItem(BEST_KEY)) || 0;
+        return Number(localStorage.getItem(`${BEST_KEY}_${mode}`)) || 0;
     } catch {
         return 0;
     }
 }
 
-function saveBest(value) {
+function saveBest(mode, value) {
     try {
-        localStorage.setItem(BEST_KEY, String(value));
+        localStorage.setItem(`${BEST_KEY}_${mode}`, String(value));
     } catch {
         // Private mode: the best score just isn't remembered.
     }
@@ -72,71 +76,80 @@ function roundRect(ctx, x, y, w, h, r) {
     ctx.closePath();
 }
 
-function draw(ctx, game, colors, best) {
-    ctx.clearRect(0, 0, WIDTH, HEIGHT);
+function liftOf(game, m) {
+    const t = Math.min(game.jump / m.jumpTime, 1);
+
+    return game.jump > 0 ? Math.sin(t * Math.PI) * m.peak : 0;
+}
+
+function draw(ctx, game, colors, best, m, tap) {
+    ctx.clearRect(0, 0, m.w, m.h);
 
     ctx.strokeStyle = colors.muted;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(0, GROUND + 1);
-    ctx.lineTo(WIDTH, GROUND + 1);
+    ctx.moveTo(0, m.ground + 1);
+    ctx.lineTo(m.w, m.ground + 1);
     ctx.stroke();
 
-    // The word being typed is the nearest one that has not been cleared.
+    // In typing mode the word being typed is the nearest one not yet cleared.
     const target = game.obstacles.find((item) => !item.cleared);
 
-    ctx.font = '700 20px "Courier Prime", "Courier New", monospace';
+    ctx.font = `700 ${m.font}px "Courier Prime", "Courier New", monospace`;
     ctx.textBaseline = 'alphabetic';
     for (const item of game.obstacles) {
-        const blockHeight = 38;
         ctx.globalAlpha = item.cleared ? 0.25 : 1;
         ctx.fillStyle = colors.ribbon;
-        roundRect(ctx, item.x, GROUND - blockHeight, 30, blockHeight, 4);
+        roundRect(ctx, item.x, m.ground - m.block, m.blockW, m.block, 4);
         ctx.fill();
 
-        const typed = item.word.slice(0, item.typed);
-        const rest = item.word.slice(item.typed);
-        const typedWidth = ctx.measureText(typed).width;
-        const left = item.x + 15 - ctx.measureText(item.word).width / 2;
+        if (!tap) {
+            const typed = item.word.slice(0, item.typed);
+            const rest = item.word.slice(item.typed);
+            const typedWidth = ctx.measureText(typed).width;
+            const left = item.x + m.blockW / 2 - ctx.measureText(item.word).width / 2;
 
-        ctx.fillStyle = colors.ink;
-        ctx.fillText(typed, left, GROUND - blockHeight - 12);
-        ctx.fillStyle = item === target ? colors.ink : colors.muted;
-        ctx.fillText(rest, left + typedWidth, GROUND - blockHeight - 12);
-        if (item === target) {
-            ctx.fillRect(left + typedWidth, GROUND - blockHeight - 7, ctx.measureText(rest[0] || ' ').width, 3);
+            ctx.fillStyle = colors.ink;
+            ctx.fillText(typed, left, m.ground - m.block - 12);
+            ctx.fillStyle = item === target ? colors.ink : colors.muted;
+            ctx.fillText(rest, left + typedWidth, m.ground - m.block - 12);
+            if (item === target) {
+                ctx.fillRect(left + typedWidth, m.ground - m.block - 7, ctx.measureText(rest[0] || ' ').width, 3);
+            }
         }
         ctx.globalAlpha = 1;
     }
 
-    // The player is a keycap that hops over the words.
-    const t = Math.min(game.jump / 0.62, 1);
-    const lift = game.jump > 0 ? Math.sin(t * Math.PI) * 78 : 0;
-    const y = GROUND - PLAYER_SIZE - lift;
+    // The player is a keycap that hops over the blocks.
+    const y = m.ground - m.player - liftOf(game, m);
     ctx.fillStyle = colors.key;
-    roundRect(ctx, PLAYER_X, y, PLAYER_SIZE, PLAYER_SIZE, 7);
+    roundRect(ctx, m.playerX, y, m.player, m.player, 7);
     ctx.fill();
     ctx.fillStyle = colors.sheet;
     ctx.font = '700 18px "Courier Prime", "Courier New", monospace';
-    ctx.fillText('T', PLAYER_X + 11, y + 24);
+    ctx.fillText('T', m.playerX + 11, y + 24);
 
     ctx.fillStyle = colors.muted;
-    ctx.font = '700 15px "Courier Prime", "Courier New", monospace';
+    ctx.font = `700 ${tap ? 13 : 15}px "Courier Prime", "Courier New", monospace`;
     ctx.textAlign = 'right';
-    ctx.fillText(`Words ${game.score}   Best ${Math.max(best, game.score)}`, WIDTH - 14, 26);
+    ctx.fillText(`${tap ? 'Jumps' : 'Words'} ${game.score}   Best ${Math.max(best, game.score)}`, m.w - 12, 24);
     ctx.textAlign = 'left';
 
     if (game.flash > 0) {
         ctx.strokeStyle = colors.ribbon;
         ctx.lineWidth = 3;
-        ctx.strokeRect(1.5, 1.5, WIDTH - 3, HEIGHT - 3);
+        ctx.strokeRect(1.5, 1.5, m.w - 3, m.h - 3);
     }
 }
 
 export default function TypingRunner({onActiveChange}) {
+    const [tap] = useState(isTouchDevice);
+    const modeName = tap ? 'tap' : 'type';
+    const m = MODES[modeName];
     const canvasRef = useRef(null);
     const gameRef = useRef(newGame());
-    const bestRef = useRef(readBest());
+    const bestRef = useRef(readBest(modeName));
+    const jumpRef = useRef(() => {});
     const [state, setState] = useState('idle'); // idle | playing | over
     const [summary, setSummary] = useState({score: 0, best: bestRef.current});
 
@@ -153,16 +166,16 @@ export default function TypingRunner({onActiveChange}) {
     useEffect(() => {
         const canvas = canvasRef.current;
         const ratio = window.devicePixelRatio || 1;
-        canvas.width = WIDTH * ratio;
-        canvas.height = HEIGHT * ratio;
+        canvas.width = m.w * ratio;
+        canvas.height = m.h * ratio;
         canvas.getContext('2d').setTransform(ratio, 0, 0, ratio, 0, 0);
-    }, []);
+    }, [m]);
 
     // Always draw the still frame, so the idle and game-over screens look right.
     useEffect(() => {
         if (state === 'playing') return;
-        draw(canvasRef.current.getContext('2d'), gameRef.current, palette(), bestRef.current);
-    }, [state]);
+        draw(canvasRef.current.getContext('2d'), gameRef.current, palette(), bestRef.current, m, tap);
+    }, [state, m, tap]);
 
     useEffect(() => {
         if (state !== 'playing') return undefined;
@@ -178,14 +191,31 @@ export default function TypingRunner({onActiveChange}) {
             game.over = true;
             if (game.score > bestRef.current) {
                 bestRef.current = game.score;
-                saveBest(game.score);
+                saveBest(modeName, game.score);
             }
             setSummary({score: game.score, best: bestRef.current});
             setState('over');
         };
 
+        // Tap mode: any tap on the game (or Space / Arrow Up) makes the keycap hop.
+        jumpRef.current = () => {
+            const game = gameRef.current;
+            if (game.jump === 0) game.jump = 0.001;
+        };
+
         const onKey = (event) => {
-            if (event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1) return;
+            if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+            if (tap) {
+                if (event.key === ' ' || event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    jumpRef.current();
+                }
+
+                return;
+            }
+
+            if (event.key.length !== 1) return;
             const game = gameRef.current;
             const target = game.obstacles.find((item) => !item.cleared);
             if (!target) return;
@@ -207,23 +237,36 @@ export default function TypingRunner({onActiveChange}) {
             const dt = Math.min((now - last) / 1000, 0.05);
             last = now;
             const game = gameRef.current;
-            const speed = Math.min(300, 120 + game.score * 7) * slow;
+            const speed = (tap ? Math.min(260, 140 + game.score * 6) : Math.min(300, 120 + game.score * 7)) * slow;
 
             game.sinceSpawn += dt;
             if (game.sinceSpawn >= game.nextGap) {
                 game.sinceSpawn = 0;
-                game.nextGap = 1.9 + Math.random() * 1.1 - Math.min(0.6, game.score * 0.03);
-                game.obstacles.push({x: WIDTH + 10, word: pickWord(game.score), typed: 0, cleared: false});
+                game.nextGap = (tap ? 1.5 : 1.9) + Math.random() * 1.1 - Math.min(0.6, game.score * 0.03);
+                game.obstacles.push({x: m.w + 10, word: tap ? '' : pickWord(game.score), typed: 0, cleared: false});
             }
 
             for (const item of game.obstacles) item.x -= speed * dt;
             game.obstacles = game.obstacles.filter((item) => item.x > -120);
-            if (game.jump > 0) game.jump = game.jump + dt > 0.62 ? 0 : game.jump + dt;
+            if (game.jump > 0) game.jump = game.jump + dt > m.jumpTime ? 0 : game.jump + dt;
             if (game.flash > 0) game.flash -= dt;
 
-            draw(ctx, game, colors, bestRef.current);
+            if (tap) {
+                // A block counts as cleared once it slips past the keycap.
+                for (const item of game.obstacles) {
+                    if (!item.cleared && item.x + m.blockW < m.playerX) {
+                        item.cleared = true;
+                        game.score += 1;
+                    }
+                }
+            }
 
-            const hit = game.obstacles.some((item) => !item.cleared && item.x < PLAYER_X + PLAYER_SIZE - 4);
+            draw(ctx, game, colors, bestRef.current, m, tap);
+
+            const overlaps = (item) => item.x < m.playerX + m.player - 4 && item.x + m.blockW > m.playerX + 4;
+            const hit = tap
+                ? game.obstacles.some((item) => !item.cleared && overlaps(item) && liftOf(game, m) < m.block - 4)
+                : game.obstacles.some((item) => !item.cleared && item.x < m.playerX + m.player - 4);
             if (hit) {
                 finish();
 
@@ -239,34 +282,40 @@ export default function TypingRunner({onActiveChange}) {
             window.removeEventListener('keydown', onKey);
             cancelAnimationFrame(frame);
         };
-    }, [state]);
+    }, [state, m, tap, modeName]);
+
+    const unit = tap ? 'jump' : 'word';
 
     return (
-        <div className="runner">
+        <div className="runner" style={{maxWidth: `${m.w}px`}}>
             <canvas
                 ref={canvasRef}
                 className="runner__canvas"
-                style={{aspectRatio: `${WIDTH} / ${HEIGHT}`}}
+                style={{aspectRatio: `${m.w} / ${m.h}`}}
                 role="img"
-                aria-label="Typing runner game. Type the word on the nearest block to jump over it."
+                aria-label={tap
+                    ? 'Jumping game. Tap the game to hop over the blocks.'
+                    : 'Typing runner game. Type the word on the nearest block to jump over it.'}
+                onPointerDown={() => state === 'playing' && tap && jumpRef.current()}
             />
             <div className="runner__bar">
                 {state === 'idle' && (
                     <>
-                        <p>Type the word on each block to jump over it.</p>
+                        <p>{tap ? 'Tap the game to hop over each block.' : 'Type the word on each block to jump over it.'}</p>
                         <button type="button" className="runner__btn" onClick={start}>Play while you wait</button>
                     </>
                 )}
-                {state === 'playing' && <p>Keep typing. Words only, no Enter needed.</p>}
+                {state === 'playing' && <p>{tap ? 'Tap the game to jump.' : 'Keep typing. Words only, no Enter needed.'}</p>}
                 {state === 'over' && (
                     <>
                         <p>
-                            You cleared {summary.score} {summary.score === 1 ? 'word' : 'words'}. Best: {summary.best}.
+                            You made {summary.score} {unit}{summary.score === 1 ? '' : 's'}. Best: {summary.best}.
                         </p>
                         <button type="button" className="runner__btn" onClick={start}>Play again</button>
                     </>
                 )}
             </div>
+            {tap && <p className="runner__note">TypeQuest lessons work best on a computer with a keyboard.</p>}
         </div>
     );
 }
