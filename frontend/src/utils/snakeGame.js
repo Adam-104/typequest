@@ -1,6 +1,6 @@
 // Spell Snake: the rules, with no drawing and no timers, so they are easy to test.
-// The snake eats letters in the order they spell a word. A wrong letter, a wall
-// or its own tail ends the run.
+// The snake eats letters in the order they spell a word. A wrong letter or its
+// own tail ends the run. Walls wrap around.
 
 export const DIRECTIONS = {
     up: {x: 0, y: -1},
@@ -108,7 +108,9 @@ export function tick(game) {
         return {type: 'over', reason};
     };
 
-    if (head.x < 0 || head.y < 0 || head.x >= game.cols || head.y >= game.rows) return end('wall');
+    // The board has no deadly walls: the snake comes out on the opposite side.
+    head.x = (head.x + game.cols) % game.cols;
+    head.y = (head.y + game.rows) % game.rows;
 
     // The tail moves away this turn, so it is safe to step onto its cell.
     const body = game.snake.slice(0, -1);

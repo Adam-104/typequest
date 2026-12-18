@@ -188,7 +188,7 @@ export default function SpellSnake({onActiveChange}) {
         const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1.3 : 1;
         let frame;
         let last = performance.now();
-        let sinceStep = -0.5; // a short pause so the player can get ready
+        let sinceStep = -1; // a short pause so the player can get ready
 
         const finish = () => {
             if (game.score > bestRef.current) {
@@ -203,7 +203,7 @@ export default function SpellSnake({onActiveChange}) {
         const loop = (now) => {
             sinceStep += Math.min((now - last) / 1000, 0.1);
             last = now;
-            const interval = Math.max(0.095, 0.17 - game.score * 0.008) * calm;
+            const interval = Math.max(0.17, 0.3 - game.score * 0.007) * calm;
 
             while (sinceStep >= interval) {
                 sinceStep -= interval;
@@ -299,7 +299,7 @@ export default function SpellSnake({onActiveChange}) {
                             </>
                         )}
                         {state === 'playing' && (
-                            <p>{touch ? 'Swipe to steer. Avoid red letters and walls.' : 'Steer with W A S D or the arrow keys. Avoid red letters, walls and your tail.'}</p>
+                            <p>{touch ? 'Swipe to steer. Walls wrap around. Avoid red letters and your tail.' : 'Steer with W A S D or the arrow keys. Walls wrap around. Avoid red letters and your tail.'}</p>
                         )}
                         {state === 'over' && (
                             <>
