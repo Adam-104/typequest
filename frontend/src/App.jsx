@@ -3,6 +3,7 @@ import './styles/mobile-nav.css';
 import {useEffect, useRef, useState} from 'react';
 import AuthLoading from './components/AuthLoading.jsx';
 import {warmUpServer} from './utils/warmUp.js';
+import {useWake} from './context/WakeContext.jsx';
 import {Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams} from 'react-router-dom';
 import {useAuth} from './context/AuthContext';
 import {usePlayer} from './context/PlayerContext';
@@ -861,6 +862,7 @@ function HomeRoute() {
 
 function GuestRoute({children}) {
     const {isAuthenticated, loading} = useAuth();
+    const {holding} = useWake();
 
     if (loading) {
         return (
@@ -868,7 +870,8 @@ function GuestRoute({children}) {
         );
     }
 
-    if (isAuthenticated) {
+    // A player in the middle of the waiting game stays here until they press Continue.
+    if (isAuthenticated && !holding) {
         return <Navigate to="/" replace/>;
     }
 

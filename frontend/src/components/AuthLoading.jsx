@@ -1,5 +1,5 @@
 import useSlowHint from '../hooks/useSlowHint.js';
-import TypingRunner from './TypingRunner.jsx';
+import SpellSnake from './SpellSnake.jsx';
 
 // Shown while the session is restored. The free API host sleeps when idle,
 // so after a few seconds we explain the wait and offer a small game.
@@ -14,7 +14,7 @@ export default function AuthLoading({ready = false, onContinue, onEngaged}) {
                 <>
                     <h2>The server is ready</h2>
                     <p>Finish your run, then continue.</p>
-                    <button type="button" className="runner__btn runner__btn--go" onClick={onContinue}>
+                    <button type="button" className="snake__btn snake__btn--go" onClick={onContinue}>
                         Continue to TypeQuest
                     </button>
                 </>
@@ -28,7 +28,7 @@ export default function AuthLoading({ready = false, onContinue, onEngaged}) {
                     </p>
                 </>
             )}
-            {(slow || ready) && <TypingRunner onActiveChange={(active) => active && onEngaged?.()}/>}
+            {(slow || ready) && <SpellSnake onActiveChange={(active) => active && onEngaged?.()}/>}
         </div>
     );
 }

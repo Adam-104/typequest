@@ -1,3 +1,4 @@
+import {WakeProvider} from './context/WakeContext.jsx';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import {BrowserRouter} from 'react-router-dom';
@@ -23,6 +24,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
         <ErrorBoundary>
             <BrowserRouter>
                 <AuthProvider>
+                <WakeProvider>
                     <PlayerProvider>
                         <LessonProgressProvider>
                             <CurriculumProvider>
@@ -30,6 +32,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
                             </CurriculumProvider>
                         </LessonProgressProvider>
                     </PlayerProvider>
+                </WakeProvider>
                 </AuthProvider>
             </BrowserRouter>
         </ErrorBoundary>

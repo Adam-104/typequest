@@ -1,8 +1,9 @@
-import {useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {Link, useNavigate} from 'react-router-dom';
 import {useAuth} from '../context/AuthContext';
 import PasswordHint from '../components/PasswordHint';
 import useSlowHint from '../hooks/useSlowHint';
+import SpellSnake from '../components/SpellSnake';
 import {validatePassword} from '../utils/password';
 import '../styles/Auth.css';
 
@@ -23,6 +24,24 @@ export default function Register() {
     const [success, setSuccess] = useState('');
     const [loading, setLoading] = useState(false);
     const slow = useSlowHint(loading);
+    const engagedRef = useRef(false);
+    const waitRef = useRef(null);
+    const [engaged, setEngaged] = useState(false);
+    const [registered, setRegistered] = useState(false);
+
+    // Bring the notice and game into view on small screens when they appear.
+    useEffect(() => {
+        if (slow) {
+            waitRef.current?.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+        }
+    }, [slow]);
+
+    function handleEngaged(active) {
+        if (active) {
+            engagedRef.current = true;
+            setEngaged(true);
+        }
+    }
 
     function handleChange(event) {
         const {name, value} = event.target;
@@ -68,11 +87,17 @@ export default function Register() {
                 password: formData.password,
             });
 
-            setSuccess('Account created! We emailed you a link to confirm your address. Redirecting to sign in...');
+            if (engagedRef.current) {
+                // The player is in the middle of the game: let them finish, then continue.
+                setRegistered(true);
+                setSuccess('Account created! We emailed you a link to confirm your address. Finish your run, then continue to sign in.');
+            } else {
+                setSuccess('Account created! We emailed you a link to confirm your address. Redirecting to sign in...');
 
-            window.setTimeout(() => {
-                navigate('/login', {replace: true});
-            }, 1200);
+                window.setTimeout(() => {
+                    navigate('/login', {replace: true});
+                }, 1200);
+            }
         } catch (err) {
             setError(err.message || 'Unable to create your account. Please try again.');
         } finally {
@@ -94,12 +119,6 @@ export default function Register() {
                     <p>Join TypeQuest and turn every keystroke into progress.</p>
                 </div>
 
-                {slow && (
-                    <div className="auth-notice" role="status">
-                        Waking the server up. The free host sleeps when idle, so the first
-                        request can take up to a minute. Please keep this page open.
-                    </div>
-                )}
 
                 {error && (
                     <div className="auth-error" role="alert">
@@ -110,8 +129,18 @@ export default function Register() {
                 {success && (
                     <div className="auth-success" role="status">
                         {success}
+                        {registered && (
+                            <button
+                                type="button"
+                                className="snake__btn snake__btn--go"
+                                onClick={() => navigate('/login', {replace: true})}
+                            >
+                                Continue to sign in
+                            </button>
+                        )}
                     </div>
                 )}
+
 
                 <form onSubmit={handleSubmit}>
                     <div className="auth-field">
@@ -213,6 +242,16 @@ export default function Register() {
                         {loading ? 'Creating your account...' : 'Create Account →'}
                     </button>
                 </form>
+
+                <div ref={waitRef} className="auth-wait">
+                {slow && (
+                    <div className="auth-notice" role="status">
+                        Waking the server up. The free host sleeps when idle, so the first
+                        request can take up to a minute. Please keep this page open.
+                    </div>
+                )}
+                {(slow || engaged) && <SpellSnake onActiveChange={handleEngaged}/>}
+                </div>
 
                 <p className="legal-inline">
                     By creating an account you agree to the <Link to="/terms">terms</Link> and

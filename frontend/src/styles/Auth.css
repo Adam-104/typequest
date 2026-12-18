@@ -666,3 +666,22 @@
     background: transparent;
     border: 1px solid var(--ink-faint);
 }
+
+/* After a login that finished while the player was still in the waiting game. */
+.auth-notice--ready {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-left-color: #3f7d4e;
+    background: #dff0e1;
+}
+
+.auth-success .snake__btn {
+    margin-top: 10px;
+}
+
+.auth-wait {
+    margin-top: 16px;
+}

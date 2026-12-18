@@ -1,14 +1,19 @@
-import {useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {Link, useNavigate} from 'react-router-dom';
 import {useAuth} from '../context/AuthContext';
 import useSlowHint from '../hooks/useSlowHint';
+import {useWake} from '../context/WakeContext';
+import SpellSnake from '../components/SpellSnake';
 import '../styles/Auth.css';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
 
 export default function Login() {
     const navigate = useNavigate();
-    const {login} = useAuth();
+    const {login, isAuthenticated} = useAuth();
+    const {holding, setHolding} = useWake();
+    const engagedRef = useRef(false);
+    const waitRef = useRef(null);
 
     const [formData, setFormData] = useState({
         email: '',
@@ -23,6 +28,28 @@ export default function Login() {
     const [resetMessage, setResetMessage] = useState('');
     const [resetError, setResetError] = useState('');
     const [resetLoading, setResetLoading] = useState(false);
+
+    // Bring the notice and game into view on small screens when they appear.
+    useEffect(() => {
+        if (slow || (isAuthenticated && holding)) {
+            waitRef.current?.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+        }
+    }, [slow, isAuthenticated, holding]);
+
+    // Never leave the router holding the page if this one goes away.
+    useEffect(() => () => setHolding(false), [setHolding]);
+
+    function handleEngaged(active) {
+        if (active) {
+            engagedRef.current = true;
+            setHolding(true);
+        }
+    }
+
+    function continueToApp() {
+        setHolding(false);
+        navigate('/', {replace: true});
+    }
 
     function handleChange(event) {
         const {name, value} = event.target;
@@ -107,7 +134,10 @@ export default function Login() {
         try {
             setLoading(true);
             await login({...formData, rememberMe});
-            navigate('/', {replace: true});
+            // If the player started the game, let them finish and press Continue.
+            if (!engagedRef.current) {
+                navigate('/', {replace: true});
+            }
         } catch (err) {
             setError(err.message || 'Unable to log in. Please try again.');
         } finally {
@@ -132,12 +162,6 @@ export default function Login() {
                     <p>Sign in and continue your typing adventure.</p>
                 </div>
 
-                {slow && (
-                    <div className="auth-notice" role="status">
-                        Waking the server up. The free host sleeps when idle, so the first
-                        request can take up to a minute. Please keep this page open.
-                    </div>
-                )}
 
                 {error && (
                     <div className="auth-error" role="alert">
@@ -233,6 +257,26 @@ export default function Login() {
                         {loading ? 'Signing you in...' : 'Sign In →'}
                     </button>
                 </form>
+
+                <div ref={waitRef} className="auth-wait">
+                {isAuthenticated && holding && (
+                    <div className="auth-notice auth-notice--ready" role="status">
+                        You are signed in. Finish your run, then continue.
+                        <button type="button" className="snake__btn snake__btn--go" onClick={continueToApp}>
+                            Continue to TypeQuest
+                        </button>
+                    </div>
+                )}
+
+                {slow && !isAuthenticated && (
+                    <div className="auth-notice" role="status">
+                        Waking the server up. The free host sleeps when idle, so the first
+                        request can take up to a minute. Please keep this page open.
+                    </div>
+                )}
+
+                {(slow || holding) && <SpellSnake onActiveChange={handleEngaged}/>}
+                </div>
 
                 <p className="auth-switch">
                     New to TypeQuest? <Link to="/register">Create an account</Link>
