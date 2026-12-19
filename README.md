@@ -11,7 +11,7 @@ progress.
 |---|---|
 | Backend (`src/`) | Java 25, Spring Boot 4.1, Spring Security (JWT), Spring Data JPA / Hibernate, Flyway migrations, MySQL-compatible database (MySQL locally, TiDB Cloud in production), Brevo (HTTP API or SMTP) |
 | Frontend (`frontend/`) | React 19, React Router 7, Vite 8, plain CSS (no UI library) |
-| Tests | JUnit 5, Mockito, Spring Boot Test (110 backend tests) |
+| Tests | JUnit 5, Mockito, Spring Boot Test (over 110 backend tests), frontend checks in CI (lint, build, CSP check, dependency audit) |
 | Ops | Docker, docker compose, GitHub Actions CI, Render + Vercel + TiDB Cloud (free hosting guide) |
 
 ---
@@ -24,7 +24,8 @@ No account is needed to try the games, Practice and the first lessons. Create a 
 progress, earn XP and join the leaderboard.
 
 > The demo runs on free hosting. If nobody has used it for a while, the server is asleep and the first request
-> can take up to a minute. The page tells you when that happens; after that it is fast.
+> can take up to a minute. The page tells you when that happens and lets you play **Spell Snake** while you
+> wait; after that it is fast.
 
 ## Screenshots
 
@@ -81,6 +82,14 @@ progress, earn XP and join the leaderboard.
   email), resend confirmation, delete account.
 - **Polish**: each page sets its own browser tab title, unknown addresses show a friendly 404 page, shared links show a preview card (Open Graph/Twitter tags and `public/og-image.png`), and Register/Reset show a live password hint (length, bytes, strength meter).
 - **Rotate prompt**: on a phone or small tablet held upright, a dismissible card (`RotatePrompt`) suggests landscape before typing in lessons, Practice and games. It never blocks ("Stay in portrait"), hides itself when the phone's own keyboard opens or a hardware key is pressed, and a **↻ Rotate** button (`RotateButton`) sits in the top bar of every lesson, Practice and game screen ("Rotate for me" uses fullscreen + orientation lock where the browser allows it, otherwise it re-opens the card; "↩ Exit landscape" brings you back), and landscape phones get a compact layout (`paper-play.css`). On phones the paper's red margin line moves to the edge (`--paper-margin`) so text never touches it.
+- **Spell Snake (waiting game)**: when the free server is asleep, the loading screen, the login form and the
+  register form show a small snake game instead of a bare spinner. Steer with **W A S D** or the arrow keys
+  (swipe on a phone) and eat the letters in order to spell the word; walls wrap around, and a wrong (red) letter
+  or your own tail ends the run. The best score is kept in the browser. If you start playing, the app waits for
+  you: it shows a "You are signed in" or "Server is ready" banner with a **Continue** button instead of
+  jumping to the next page in the middle of a game.
+- **Accessibility**: a "Skip to content" link, text colours checked for contrast in both themes, reduced-motion
+  support, and a typing passage that scrolls by itself so the line you are typing stays in view.
 - **On phones**: a labelled bottom tab bar (Home, Learn, Games, Practice, Menu) and a Menu sheet with the
   account and Log out.
 
@@ -90,7 +99,8 @@ progress, earn XP and join the leaderboard.
   (titles, instructions, tips, practice words) with no deploy.
 
 **For the person running it**
-- Rate limiting, account lockout, refresh-token rotation, browser crash reports in the server log, health
+- Rate limiting, account lockout, refresh-token rotation, a daily XP cap, a Content-Security-Policy,
+  Dependabot updates plus a dependency audit in CI, browser crash reports in the server log, health
   check endpoint, Docker files, nightly backup scripts, and a free deployment guide.
 
 ---
@@ -125,7 +135,8 @@ typequest/
 ├── render.yaml                    Render blueprint (free backend)
 ├── deploy/Caddyfile.example       HTTPS reverse proxy for a VPS
 ├── scripts/backup.sh, restore.sh  database dump and restore
-├── .github/workflows/ci.yml       tests + frontend build on every push
+├── .github/workflows/ci.yml       tests, frontend lint/build, CSP check and dependency audit on every push
+├── .github/dependabot.yml         weekly dependency update pull requests (Maven, npm, Actions, Docker)
 ├── .env.example                   every environment variable, with notes
 ├── DEPLOY.md                      deploying on a server you rent
 └── DEPLOY-FREE.md                 deploying on free tiers (Vercel + Render + a free MySQL-compatible database; the live site uses TiDB Cloud)
@@ -505,6 +516,23 @@ Five games, two engines, one look.
   (round typewriter keys, buttons that sink when pressed), `arcade.css` and `passage.css` the layouts, and
   `paper-play.css` the paper colours and each game's accent and sheet (ruled paper, graph paper, ink-stamp sun).
 
+### 8.6b Spell Snake (`components/SpellSnake.jsx`, `utils/snakeGame.js`, `context/WakeContext.jsx`)
+
+The waiting game shown while the free server wakes up.
+
+- **Rules** (`snakeGame.js`): `createGame`, `turn` and `tick` are plain functions. The snake eats the letters of a
+  word in order; eating the right letter grows it, finishing the word scores 1 and picks a new 3–5 letter word.
+  A wrong letter or the snake's own tail ends the run. Walls wrap around. A reversal into the tail is ignored and
+  up to two turns can be queued, so quick key presses are not lost.
+- **Speed**: about 3.3 steps per second at the start, speeding up with the score to about 6 steps per second.
+  Slower again if the browser asks for reduced motion.
+- **Drawing and input** (`SpellSnake.jsx`): a canvas that picks a wide board (24×10) or a narrow one (12×11)
+  from the width of its container. Keyboard (arrows and W A S D, ignored while typing in a form field) and
+  swipe (pointer events) both steer. The best score is stored in `localStorage` (`typequest_snake_best`).
+- **Not jumping away mid-game** (`WakeContext`, `GuestRoute`, `StartupGate`): once the player starts, the app
+  sets a "holding" flag. Login and Register then show a **Continue** button instead of redirecting, and the
+  startup screen stays until the player chooses to continue.
+
 ### 8.7 Practice and lessons (`hooks/useTypingDrill.js`)
 
 Both use one typing engine, `useTypingDrill({target, completeWhen, onFinish})`. It records every key with its
@@ -540,9 +568,14 @@ until the first click or key press, so the engine unlocks itself then.
 ### 8.10 Other utilities
 
 - `utils/errorReporter.js` – sends uncaught errors to `POST /client-errors` (text, page address, source only).
-- `utils/wakeServer.js` – pings `/actuator/health` when the site opens so a sleeping free-tier backend wakes up
-  while the visitor reads the page; `hooks/useSlowHint.js` shows a "server is waking up" hint on the login and
-  register forms after 5 seconds.
+- `utils/wakeServer.js` – pings `/actuator/health` when the site opens so a sleeping
+  free-tier backend wakes up while the visitor reads the page; `hooks/useSlowHint.js` shows a "server is waking
+  up" hint on the login and register forms after 5 seconds, and the Spell Snake game appears below it.
+- `utils/snakeGame.js` – the rules of Spell Snake with no drawing and no timers (see 8.6b).
+- `hooks/useCaretInView.js` – keeps the line being typed inside the four-line passage window by sliding the
+  text with a CSS transform on every keystroke.
+- `services/api.js` also revives server timestamps: the server stores UTC times without a zone, so the
+  browser adds `Z` and shows them in the player's own time zone (the JVM also runs in UTC).
 - `utils/password.js` – the browser copy of the password rule (12 characters, 72 bytes) plus the strength score; guidance only, the server decides.
 - `utils/pageTitle.js` – route to tab title map used by `TitleManager`.
 - `utils/progression.js` – level maths, rank titles, week activity and history summaries.
@@ -595,7 +628,8 @@ revokes **all** refresh tokens and clears any lockout.
    *plausible*: duration ≤ 1 hour, at least one correct character, reported WPM no more than about 5% above what
    the characters and duration imply, reported accuracy within 2 points of the characters. (A determined cheater
    can still fake plausible numbers; this stops trivial XP farming.)
-4. It computes the score, saves the game, awards XP, counts total games, checks achievements, adds their
+4. It computes the score, saves the game, awards XP (a player gets XP for at most 100 games in any 24 hours;
+   further games are still saved but earn 0 XP, which stops XP farming), counts total games, checks achievements, adds their
    bonus XP, and replies with earned XP, totals, level-up and unlocked achievements.
 5. `PlayerContext` reloads the profile so XP and level update everywhere.
 
@@ -626,7 +660,15 @@ refused afterwards, and their existing access token stops working when it expire
   CSRF surface.
 - **Roles**: admin endpoints are protected twice, by route (`@PreAuthorize`) and by the role in the signed token.
   The frontend's `isAdmin` only hides links.
-- **Browser headers**: the frontend (`frontend/vercel.json`) sends `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and a strict `Referrer-Policy`, so the site cannot be framed by another page. The API gets Spring Security's default headers.
+- **Browser headers**: the frontend (`frontend/vercel.json`) sends a **Content-Security-Policy** (scripts only from
+  the site itself plus one hashed inline theme script, API calls only to the configured backend, no framing),
+  `Strict-Transport-Security`, `Permissions-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`
+  and a strict `Referrer-Policy`. The API replies with `Content-Security-Policy: default-src 'none';
+  frame-ancestors 'none'` and `Referrer-Policy: no-referrer` on top of Spring Security's defaults.
+  `frontend/scripts/check-csp.mjs` fails the build if the inline script hash no longer matches.
+- **Dependencies**: Dependabot opens weekly update pull requests, and CI runs `npm audit --audit-level=high`, so a
+  known high or critical vulnerability turns the build red until the package is updated.
+- **XP farming**: XP is capped at 100 games per player per 24 hours (see 9.3).
 - **Errors**: no stack traces or Java messages leave the server. Browser crash reports have newlines stripped
   before they reach the log.
 - **Privacy**: data is used only to run the account; deleting an account removes everything linked to it.
@@ -637,7 +679,7 @@ refused afterwards, and their existing access token stops working when it expire
 
 ## 11. Testing and CI
 
-`./mvnw test` runs 110 tests, including:
+`./mvnw test` runs over 110 tests, including:
 
 | Area | Examples |
 |---|---|
@@ -647,12 +689,16 @@ refused afterwards, and their existing access token stops working when it expire
 | Account / admin | `AccountServiceTest`, `AdminServiceTest`, `CurriculumServiceTest` (course grouping, lesson edit rules), `PasswordPolicyTest` |
 | Email templates | `EmailTemplatesTest` (button, expiry text, escaping of links, plain-text version) |
 | Rate limiting | `RateLimitServiceTest`, `RateLimitInterceptorTest`, `ClientIpResolverTest`, `RateLimitIntegrationTest` |
+| Games / security headers | `GameServiceTest` (daily XP cap), `SecurityHeadersIntegrationTest` (API response headers) |
 | Errors / app | `GlobalExceptionHandlerTest`, `TypequestApplicationTests` (context starts) |
 
 `.github/workflows/ci.yml` runs on every push and pull request: starts MySQL 8.4, runs `./mvnw -B verify` on
-Java 25, then, for the frontend, `npm ci`, `npm run lint` and `npm run build`; finally it checks that both Docker images still build.
+Java 25, then, for the frontend, `npm ci`, `npm run lint`, `npm run build`, `node scripts/check-csp.mjs` (the
+Content-Security-Policy still allows the inline theme script) and `npm audit --audit-level=high`; finally it checks
+that both Docker images still build. If the audit step fails, run `npm audit fix` inside `frontend/`, commit the
+updated `package-lock.json`, and push.
 
-Run the same checks yourself before releasing: `./mvnw test`, then in `frontend/`: `npm run lint` and `npm run build`.
+Run the same checks yourself before releasing: `./mvnw test`, then in `frontend/`: `npm run lint`, `npm run build`, `node scripts/check-csp.mjs` and `npm audit --audit-level=high`.
 
 ---
 
@@ -720,6 +766,18 @@ Released under the [MIT License](LICENSE). You may use, copy and change the code
 notice stays with it.
 
 ## Changelog
+
+**December 2026: security, accessibility and waiting-time improvements**
+- **Spell Snake** waiting game on the loading screen, login and register while the free server wakes up, with a
+  "Continue" banner so a player is never thrown out of a game; slowed down and walls wrap around after testing.
+- A clearer "server is waking up" message.
+- **Security**: Content-Security-Policy and more headers on the site and the API, a daily XP cap (100 games per
+  24 hours), Dependabot, and `npm audit` plus a CSP check in CI. Vulnerable `vite` and `react-router` versions
+  were updated, which had turned CI red.
+- **Accessibility**: skip link, better text contrast, reduced-motion support.
+- **Typing window**: the passage shows four lines and slides so the current line stays visible, instead of making
+  the learner scroll.
+- **Time zones**: game times are shown in the player's own time zone (server times are UTC).
 
 **December 2026: database moved from Aiven to TiDB Cloud**
 - Aiven ended its free MySQL plan, so production now runs on TiDB Cloud Starter (MySQL-compatible, TLS on port 4000).

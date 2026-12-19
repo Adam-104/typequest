@@ -2,7 +2,6 @@ import './App.css';
 import './styles/mobile-nav.css';
 import {useEffect, useRef, useState} from 'react';
 import AuthLoading from './components/AuthLoading.jsx';
-import {warmUpServer} from './utils/warmUp.js';
 import {useWake} from './context/WakeContext.jsx';
 import {Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams} from 'react-router-dom';
 import {useAuth} from './context/AuthContext';
@@ -935,10 +934,6 @@ function StartupGate({children}) {
 }
 
 function App() {
-    useEffect(() => {
-        warmUpServer();
-    }, []);
-
     return (
         <StartupGate>
         <SkipLink/>
