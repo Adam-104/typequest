@@ -85,7 +85,7 @@ progress, earn XP and join the leaderboard.
 - **Spell Snake (waiting game)**: when the free server is asleep, the loading screen, the login form and the
   register form show a small snake game instead of a bare spinner. Steer with **W A S D** or the arrow keys
   (swipe on a phone) and eat the letters in order to spell the word; walls wrap around, and a wrong (red) letter
-  or your own tail ends the run. The best score is kept in the browser. If you start playing, the app waits for
+  or your own tail ends the run. Sound effects (a rising note for each letter, a jingle for each word, a fanfare for a new best) use the app's sound engine and obey the Sound setting, with a small on/off toggle above the board. The best score is kept in the browser. If you start playing, the app waits for
   you: it shows a "You are signed in" or "Server is ready" banner with a **Continue** button instead of
   jumping to the next page in the middle of a game.
 - **Accessibility**: a "Skip to content" link, text colours checked for contrast in both themes, reduced-motion
@@ -526,6 +526,8 @@ The waiting game shown while the free server wakes up.
   up to two turns can be queued, so quick key presses are not lost.
 - **Speed**: about 3.3 steps per second at the start, speeding up with the score to about 6 steps per second.
   Slower again if the browser asks for reduced motion.
+- **Sound**: `playSound` from `utils/soundEngine.js`: `click` on a turn, `hit` for each letter (the pitch climbs
+  through the word), `win` for a finished word, `go` at the start, `best` or `lose` at the end.
 - **Drawing and input** (`SpellSnake.jsx`): a canvas that picks a wide board (24×10) or a narrow one (12×11)
   from the width of its container. Keyboard (arrows and W A S D, ignored while typing in a form field) and
   swipe (pointer events) both steer. The best score is stored in `localStorage` (`typequest_snake_best`).

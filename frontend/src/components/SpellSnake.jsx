@@ -1,6 +1,8 @@
 import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {commonWords} from '../data/words.js';
+import useSound from '../hooks/useSound';
 import {createGame, tick, turn} from '../utils/snakeGame.js';
+import {playSound} from '../utils/soundEngine.js';
 import '../styles/snake.css';
 
 // Spell Snake: steer the snake to eat the letters that spell the word.
@@ -132,6 +134,7 @@ export default function SpellSnake({onActiveChange}) {
     const [state, setState] = useState('idle'); // idle | playing | over
     const [hud, setHud] = useState({score: 0, word: '', index: 0, length: 3});
     const [summary, setSummary] = useState({score: 0, best: bestRef.current, reason: ''});
+    const {enabled: soundOn, toggle: toggleSound} = useSound();
     const touch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
     const hint = touch ? 'Swipe on the board to steer' : 'Arrow keys or W A S D to steer';
 
@@ -174,6 +177,7 @@ export default function SpellSnake({onActiveChange}) {
     const start = useCallback(() => {
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
         gameRef.current = createGame({...layout, words: WORDS});
+        playSound('go');
         sync(gameRef.current);
         setState('playing');
     }, [layout, sync]);
@@ -191,6 +195,8 @@ export default function SpellSnake({onActiveChange}) {
         let sinceStep = -1; // a short pause so the player can get ready
 
         const finish = () => {
+            // A new personal best gets the fanfare; any other run ends on the sad notes.
+            playSound(game.score > 0 && game.score > bestRef.current ? 'best' : 'lose');
             if (game.score > bestRef.current) {
                 bestRef.current = game.score;
                 saveBest(game.score);
@@ -214,6 +220,8 @@ export default function SpellSnake({onActiveChange}) {
 
                     return;
                 }
+                if (result.type === 'letter') playSound('hit', {step: game.index - 1});
+                if (result.type === 'word') playSound('win');
                 if (result.type !== 'move') sync(game);
             }
             draw(ctx, game, layout, colors, true, hint);
@@ -225,7 +233,7 @@ export default function SpellSnake({onActiveChange}) {
             const direction = KEYS[event.key] || KEYS[event.key.toLowerCase?.()];
             if (!direction) return;
             event.preventDefault();
-            turn(game, direction);
+            if (turn(game, direction)) playSound('click');
         };
 
         // Swipe: pick the dominant direction once the finger has moved far enough.
@@ -238,7 +246,7 @@ export default function SpellSnake({onActiveChange}) {
             const dx = event.clientX - origin.x;
             const dy = event.clientY - origin.y;
             if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
-            turn(game, Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+            if (turn(game, Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'))) playSound('click');
             origin = {x: event.clientX, y: event.clientY};
         };
         const onUp = () => {
@@ -272,6 +280,9 @@ export default function SpellSnake({onActiveChange}) {
                     <div className="snake__hud">
                         <span>Words {hud.score} &nbsp; Best {Math.max(bestRef.current, hud.score)}</span>
                         <span>Length {hud.length}</span>
+                        <button type="button" className="snake__sound" aria-pressed={soundOn} onClick={toggleSound}>
+                            Sound {soundOn ? 'on' : 'off'}
+                        </button>
                     </div>
                     <div
                         className="snake__word"
