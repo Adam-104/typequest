@@ -1,3 +1,4 @@
+import QuickJump from './components/QuickJump';
 import './App.css';
 import './styles/mobile-nav.css';
 import {useEffect, useRef, useState} from 'react';
@@ -938,6 +939,7 @@ function App() {
         <StartupGate>
         <SkipLink/>
         <TitleManager/>
+        <QuickJump/>
         <RotatePrompt/>
         <Routes>
             <Route

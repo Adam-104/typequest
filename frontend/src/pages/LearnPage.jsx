@@ -1,7 +1,10 @@
+import {useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 
 import PageHeader from '../components/PageHeader';
+import {RecentActivity, ResumeCard} from '../components/learn/LearnExtras';
 import {ErrorState, LoadingRows} from '../components/PageStates';
+import {useAuth} from '../context/AuthContext';
 import {useLessonProgress} from '../context/LessonProgressContext';
 import {useCurriculum} from '../context/CurriculumContext';
 import {getAllLessons, getNextLesson} from '../data/curriculum';
@@ -17,8 +20,21 @@ function Stars({count}) {
     );
 }
 
+// "home row", "l3" (level 3), "3-2" or "3.2" (one lesson). Every word must match.
+function lessonMatches(lesson, level, query) {
+    const words = query.toLowerCase().trim().replace(/\./g, '-').split(/\s+/).filter(Boolean);
+
+    if (!words.length) return true;
+
+    const text = `${lesson.id} ${lesson.title} ${lesson.description} ${level.title} level ${level.id} l${level.id}`.toLowerCase();
+
+    return words.every((word) => text.includes(word));
+}
+
 export default function LearnPage() {
     const navigate = useNavigate();
+    const {isAuthenticated} = useAuth();
+    const [query, setQuery] = useState('');
     const {progress, loading, error, loadProgress} = useLessonProgress();
     const {levels: learningLevels} = useCurriculum();
 
@@ -27,6 +43,8 @@ export default function LearnPage() {
     const percent = lessons.length ? Math.round((completed / lessons.length) * 100) : 0;
     const next = getNextLesson(progress);
     const open = (lesson) => navigate(`/learn/lesson/${lesson.id}`);
+    const searching = query.trim().length > 0;
+    const matches = learningLevels.flatMap((level) => level.lessons.filter((lesson) => lessonMatches(lesson, level, query)));
 
     return (
         <main className="dashboard">
@@ -46,6 +64,36 @@ export default function LearnPage() {
                 <LoadingRows count={4}/>
             ) : (
                 <>
+                    <form
+                        className="lp-search"
+                        role="search"
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            if (matches[0]) open(matches[0]);
+                        }}
+                    >
+                        <input
+                            type="search"
+                            value={query}
+                            onChange={(event) => setQuery(event.target.value)}
+                            placeholder="Search lessons, e.g. home row or L3"
+                            aria-label="Search lessons"
+                        />
+                        <button
+                            type="button"
+                            className="lp-ghost"
+                            onClick={() => window.dispatchEvent(new Event('typequest:quickjump'))}
+                        >
+                            Quick jump <kbd>/</kbd>
+                        </button>
+                    </form>
+                    <p className="lp-search-count" role="status">
+                        {searching ? `${matches.length} ${matches.length === 1 ? 'lesson matches' : 'lessons match'}. Press Enter to open the first.` : ''}
+                    </p>
+
+                    {!searching && isAuthenticated && <ResumeCard/>}
+                    {!searching && isAuthenticated && <RecentActivity/>}
+
                     <section className="lp-hero" aria-label="Your progress">
                         <div className="lp-hero-main">
                             <span className="eyebrow">{next ? 'Up next' : 'Course complete'}</span>
@@ -83,6 +131,9 @@ export default function LearnPage() {
                     <div className="lp-levels">
                         {learningLevels.map((level) => {
                             const done = level.lessons.filter((lesson) => progress[lesson.id]?.completed).length;
+                            const visible = level.lessons.filter((lesson) => lessonMatches(lesson, level, query));
+
+                            if (!visible.length) return null;
 
                             return (
                                 <section className="lp-level" key={level.id} aria-labelledby={`level-${level.id}`}>
@@ -93,7 +144,7 @@ export default function LearnPage() {
                                     <p>{level.description}</p>
 
                                     <ul className="lp-lessons">
-                                        {level.lessons.map((lesson) => {
+                                        {visible.map((lesson) => {
                                             const entry = progress[lesson.id];
                                             const isNext = next?.id === lesson.id;
 

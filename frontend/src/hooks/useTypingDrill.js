@@ -102,6 +102,32 @@ export default function useTypingDrill({
         setPhase('ready');
     }, []);
 
+    // Carry on a saved run: put the typed text and counters back and keep the
+    // clock where it was, so the time you spent away does not count.
+    const restore = useCallback(({typed: value, keys = 0, wrong = 0, elapsedMs: before = 0}) => {
+        const now = performance.now();
+
+        finishedRef.current = false;
+        typedRef.current = value;
+        entries.current = [];
+        totals.current = {keys, wrong};
+        startedAt.current = now - before;
+        lastKeyAt.current = now;
+        setTyped(value);
+        setElapsedMs(before);
+        setFlash(null);
+        setResult(null);
+        setPhase(value.length ? 'playing' : 'ready');
+    }, []);
+
+    // What a draft needs to remember about the run so far.
+    const snapshot = useCallback(() => ({
+        typed: typedRef.current,
+        keys: totals.current.keys,
+        wrong: totals.current.wrong,
+        elapsedMs: Math.max(0, performance.now() - startedAt.current),
+    }), []);
+
     // A new target always starts a fresh exercise.
     useEffect(() => {
         reset();
@@ -161,6 +187,8 @@ export default function useTypingDrill({
         inputRef,
         handleChange,
         reset,
+        restore,
+        snapshot,
         stop: finish,
         correct,
         mistakesNow: typed.length - correct,

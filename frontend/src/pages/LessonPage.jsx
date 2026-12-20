@@ -1,9 +1,10 @@
-import {useCallback, useEffect, useMemo, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import useCaretInView from '../hooks/useCaretInView';
 import RotateButton from '../components/RotateButton';
-import {Link, Navigate, useNavigate, useParams} from 'react-router-dom';
+import {Link, Navigate, useLocation, useNavigate, useParams} from 'react-router-dom';
 
 import Keyboard from '../components/Keyboard';
+import ResumeDialog from '../components/ResumeDialog';
 import {useAuth} from '../context/AuthContext';
 import {useLessonProgress} from '../context/LessonProgressContext';
 import useTypingDrill from '../hooks/useTypingDrill';
@@ -16,6 +17,8 @@ import {
 import {useCurriculum} from '../context/CurriculumContext';
 import {FINGER_NAMES, fingerHint, keysInText} from '../utils/keyboardMap';
 import {PASS_ACCURACY, starsFor} from '../utils/lessonGrade';
+import {clearDraft, draftOwner, draftPercent, readDraft, saveDraft} from '../utils/lessonDraft';
+import {timeAgo} from '../utils/recentActivity';
 import '../styles/keycap.css';
 import '../styles/arcade.css';
 import '../styles/passage.css';
@@ -66,7 +69,9 @@ export default function LessonPage() {
 function Lesson({lesson}) {
     const navigate = useNavigate();
     const {saveProgress, getLessonProgress} = useLessonProgress();
-    const {isAuthenticated} = useAuth();
+    const {isAuthenticated, user} = useAuth();
+    const location = useLocation();
+    const owner = draftOwner(user);
 
     const exercise = getExercise(lesson.id);
     const fallback = exercise.target ?? 'asdf jkl;';
@@ -74,10 +79,27 @@ function Lesson({lesson}) {
     const previousBest = getLessonProgress(lesson.id);
 
     const [stage, setStage] = useState('intro'); // intro | drill
+    const stageRef = useRef('intro');
+    stageRef.current = stage;
     const [difficulty, setDifficulty] = useState(readDifficulty);
     const [target, setTarget] = useState(fallback);
     const [save, setSave] = useState({state: 'idle', message: ''});
     const [showKeyboard, setShowKeyboard] = useState(true);
+
+    // A run you stopped halfway, saved in this browser.
+    const [draft, setDraft] = useState(null);
+    const [asking, setAsking] = useState(false);
+    const [pending, setPending] = useState(null);
+
+    // Look for a saved run when the page opens, and again if the signed-in
+    // player only becomes known a moment later (a page reload restores the
+    // session first). Nothing is asked once the player has started typing.
+    useEffect(() => {
+        const saved = readDraft(owner, lesson.id);
+
+        setDraft(saved);
+        setAsking(Boolean(saved) && !location.state?.resume && stageRef.current === 'intro');
+    }, [owner, lesson.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const learnedKeys = useMemo(() => keysInText(fallback), [fallback]);
 
@@ -97,11 +119,14 @@ function Lesson({lesson}) {
     }, [lesson.id, saveProgress]);
 
     const onFinish = useCallback((summary) => {
+        clearDraft(owner, lesson.id);
+        setDraft(null);
+
         if (summary.typedChars === 0) return;
 
         if (isAuthenticated) persist(summary);
         else setSave({state: 'guest', message: ''});
-    }, [persist, isAuthenticated]);
+    }, [persist, isAuthenticated, owner, lesson.id]);
 
     const drill = useTypingDrill({target, completeWhen: 'length', onFinish});
     const {phase, typed, inputRef, handleChange, reset, result, flash} = drill;
@@ -113,11 +138,64 @@ function Lesson({lesson}) {
             // Not remembering the choice is fine.
         }
 
+        clearDraft(owner, lesson.id);
+        setDraft(null);
+        setAsking(false);
         setDifficulty(level);
         setTarget(generateLessonTarget(lesson.id, fallback, level));
         setSave({state: 'idle', message: ''});
         setStage('drill');
-    }, [difficulty, lesson.id, fallback]);
+    }, [difficulty, lesson.id, fallback, owner]);
+
+    // Carry on with the saved run: same text, same position, same clock.
+    const continueDraft = useCallback(() => {
+        if (!draft) return;
+
+        setAsking(false);
+        setDifficulty(draft.difficulty);
+        setTarget(draft.target);
+        setSave({state: 'idle', message: ''});
+        setPending(draft);
+        setStage('drill');
+    }, [draft]);
+
+    // Put the saved text back once the drill has switched to the saved target.
+    useEffect(() => {
+        if (pending && target === pending.target) {
+            drill.restore(pending);
+            setPending(null);
+        }
+    }, [pending, target, drill]);
+
+    // The Learn page can send "continue" or "fresh" so the player is not asked twice.
+    const handled = useRef(false);
+
+    useEffect(() => {
+        if (handled.current || !draft) return;
+
+        const choice = location.state?.resume;
+
+        if (choice === 'continue' || choice === 'fresh') {
+            handled.current = true;
+
+            if (choice === 'continue') {
+                continueDraft();
+            } else {
+                clearDraft(owner, lesson.id);
+                setDraft(null);
+            }
+
+            // Used once: a later reload should ask again.
+            navigate(location.pathname, {replace: true, state: null});
+        }
+    }, [draft, location.state, location.pathname, navigate, continueDraft, owner, lesson.id]);
+
+    // Save the run after every key, so a closed tab or a crash loses nothing.
+    useEffect(() => {
+        if (stage !== 'drill' || phase !== 'playing' || !typed.length) return;
+
+        saveDraft(owner, lesson.id, {source: fallback, difficulty, target, ...drill.snapshot()});
+    }, [typed]); // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
         if (stage === 'drill' && phase !== 'finished') inputRef.current?.focus();
@@ -197,6 +275,17 @@ function Lesson({lesson}) {
                     )}
                 </div>
             </header>
+
+            {asking && draft && stage === 'intro' && (
+                <ResumeDialog
+                    title={`Lesson ${lesson.id} · ${lesson.title}`}
+                    percent={draftPercent(draft)}
+                    savedAgo={timeAgo(draft.savedAt)}
+                    onContinue={continueDraft}
+                    onFresh={() => start(draft.difficulty)}
+                    onClose={() => setAsking(false)}
+                />
+            )}
 
             {stage === 'intro' && (
                 <section className="ln-intro" aria-label="About this lesson">

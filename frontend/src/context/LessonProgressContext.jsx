@@ -13,7 +13,7 @@ import {lessonProgressService} from '../services/lessonProgressService';
 
 const LessonProgressContext = createContext(null);
 
-const EMPTY = {completed: false, bestWpm: 0, accuracy: 0, completedAt: null};
+const EMPTY = {completed: false, bestWpm: 0, accuracy: 0, completedAt: null, updatedAt: null};
 
 function normalizeProgress(list) {
     return list.reduce((result, item) => {
@@ -22,6 +22,7 @@ function normalizeProgress(list) {
             bestWpm: Number(item.bestWpm) || 0,
             accuracy: Number(item.accuracy) || 0,
             completedAt: item.completedAt ?? null,
+            updatedAt: item.updatedAt ?? item.completedAt ?? null,
         };
 
         return result;
@@ -114,6 +115,7 @@ export function LessonProgressProvider({children}) {
                     completedAt: completed
                         ? previous.completedAt || new Date().toISOString()
                         : previous.completedAt,
+                    updatedAt: new Date().toISOString(),
                 },
             });
             setError(null);

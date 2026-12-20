@@ -88,6 +88,12 @@ progress, earn XP and join the leaderboard.
   or your own tail ends the run. Sound effects (a rising note for each letter, a jingle for each word, a fanfare for a new best) use the app's sound engine and obey the Sound setting, with a small on/off toggle above the board. The best score is kept in the browser. If you start playing, the app waits for
   you: it shows a "You are signed in" or "Server is ready" banner with a **Continue** button instead of
   jumping to the next page in the middle of a game.
+- **Pick up where you left off**: the Learn page opens with a search box for lessons ("home row", "L3", "1-2"),
+  a card for your unfinished or last lesson, and a **Recent activity** list of your latest lessons and games.
+  Each row is a link: games open fresh at their start screen, and a lesson you stopped halfway asks whether to
+  **Continue** from where you were or **Start fresh**.
+- **Quick jump**: press **/** (or **Ctrl+K**) anywhere after signing in to jump to a lesson, game or page by name.
+  It stays out of the way on lesson, game and practice screens, where keys are for typing.
 - **Accessibility**: a "Skip to content" link, text colours checked for contrast in both themes, reduced-motion
   support, and a typing passage that scrolls by itself so the line you are typing stays in view.
 - **On phones**: a labelled bottom tab bar (Home, Learn, Games, Practice, Menu) and a Menu sheet with the
@@ -537,6 +543,24 @@ The waiting game shown while the free server wakes up.
   sets a "holding" flag. Login and Register then show a **Continue** button instead of redirecting, and the
   startup screen stays until the player chooses to continue.
 
+### 8.6c Learn page extras (`components/learn/LearnExtras.jsx`, `components/QuickJump.jsx`, `utils/lessonDraft.js`)
+
+- **Recent activity** (`hooks/useRecentActivity.js`): merges lesson progress (`updatedAt`) with game history
+  (`playedAt`), keeps the latest entry per lesson and per game, and links each row to its page
+  (`GAME_ROUTES` in `utils/recentActivity.js`). Games always open at their start screen.
+- **Lesson drafts** (`utils/lessonDraft.js`): while you type a lesson, the typed text, the target text, the
+  counters and the clock are saved in `localStorage` (`typequest-lesson-draft:<userId>:<lessonId>`). The draft is
+  deleted when the lesson finishes, when you start fresh, or after 7 days, and it is ignored if the lesson text
+  has changed. It stays in this browser; it is not sent to the server.
+- **Continue or start fresh**: opening a lesson that has a draft shows `ResumeDialog` (Esc keeps the draft).
+  The Learn page's card buttons pass `{resume: 'continue' | 'fresh'}` in the route state so you are not asked
+  twice. `useTypingDrill` has `restore()` (put the text and clock back, so time away does not count) and
+  `snapshot()` (what to save).
+- **Search**: filters the lesson list in the browser by title, description, level and lesson id; Enter opens the
+  first match.
+- **Quick jump** (`QuickJump.jsx`): a keyboard-driven dialog (combobox + listbox, arrow keys, Enter, Esc) over
+  lessons, games and pages. Opened with `/` or Ctrl+K, or the "Quick jump" button on Learn.
+
 ### 8.7 Practice and lessons (`hooks/useTypingDrill.js`)
 
 Both use one typing engine, `useTypingDrill({target, completeWhen, onFinish})`. It records every key with its
@@ -770,6 +794,11 @@ Released under the [MIT License](LICENSE). You may use, copy and change the code
 notice stays with it.
 
 ## Changelog
+
+**December 2026: Learn page**
+- Search box, "pick up where you left off" card and Recent activity list on the Learn page; lesson progress is
+  saved while typing so an unfinished lesson can be continued or restarted; quick jump with `/` or Ctrl+K;
+  pause (Space) and sound effects in Spell Snake.
 
 **December 2026: security, accessibility and waiting-time improvements**
 - **Spell Snake** waiting game on the loading screen, login and register while the free server wakes up, with a
