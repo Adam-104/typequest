@@ -125,6 +125,24 @@ function isTyping(target) {
         && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 }
 
+// A dim layer over the board with "Paused" in the middle.
+function drawPaused(ctx) {
+    const {width, height} = ctx.canvas;
+
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = 'rgba(30, 25, 20, 0.62)';
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = '#fff8e8';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `700 ${Math.round(height / 9)}px "Courier Prime", monospace`;
+    ctx.fillText('Paused', width / 2, height / 2 - height / 14);
+    ctx.font = `700 ${Math.round(height / 17)}px "Courier Prime", monospace`;
+    ctx.fillText('Space to resume', width / 2, height / 2 + height / 12);
+    ctx.restore();
+}
+
 export default function SpellSnake({onActiveChange}) {
     const holderRef = useRef(null);
     const canvasRef = useRef(null);
@@ -132,6 +150,8 @@ export default function SpellSnake({onActiveChange}) {
     const bestRef = useRef(readBest());
     const [layout, setLayout] = useState(null);
     const [state, setState] = useState('idle'); // idle | playing | over
+    const [paused, setPaused] = useState(false);
+    const pauseRef = useRef(null);
     const [hud, setHud] = useState({score: 0, word: '', index: 0, length: 3});
     const [summary, setSummary] = useState({score: 0, best: bestRef.current, reason: ''});
     const {enabled: soundOn, toggle: toggleSound} = useSound();
@@ -177,6 +197,7 @@ export default function SpellSnake({onActiveChange}) {
     const start = useCallback(() => {
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
         gameRef.current = createGame({...layout, words: WORDS});
+        setPaused(false);
         playSound('go');
         sync(gameRef.current);
         setState('playing');
@@ -206,6 +227,26 @@ export default function SpellSnake({onActiveChange}) {
             setState('over');
         };
 
+        // Pause and resume (Space, the button, or switching to another tab).
+        let isPaused = false;
+        const setPause = (value) => {
+            if (value === isPaused) return;
+            isPaused = value;
+            setPaused(value);
+            if (value) {
+                cancelAnimationFrame(frame);
+                draw(ctx, game, layout, colors, true, hint);
+                drawPaused(ctx);
+                playSound('pause');
+            } else {
+                last = performance.now();
+                sinceStep = -0.7; // a moment to get ready again
+                playSound('resume');
+                frame = requestAnimationFrame(loop);
+            }
+        };
+        pauseRef.current = () => setPause(!isPaused);
+
         const loop = (now) => {
             sinceStep += Math.min((now - last) / 1000, 0.1);
             last = now;
@@ -230,6 +271,13 @@ export default function SpellSnake({onActiveChange}) {
 
         const onKey = (event) => {
             if (event.ctrlKey || event.metaKey || event.altKey || isTyping(event.target)) return;
+            if (event.key === ' ' || event.code === 'Space') {
+                event.preventDefault();
+                if (!event.repeat) setPause(!isPaused);
+
+                return;
+            }
+            if (isPaused) return;
             const direction = KEYS[event.key] || KEYS[event.key.toLowerCase?.()];
             if (!direction) return;
             event.preventDefault();
@@ -238,11 +286,14 @@ export default function SpellSnake({onActiveChange}) {
 
         // Swipe: pick the dominant direction once the finger has moved far enough.
         let origin = null;
+        const onHide = () => {
+            if (document.hidden) setPause(true);
+        };
         const onDown = (event) => {
             origin = {x: event.clientX, y: event.clientY};
         };
         const onMove = (event) => {
-            if (!origin) return;
+            if (!origin || isPaused) return;
             const dx = event.clientX - origin.x;
             const dy = event.clientY - origin.y;
             if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
@@ -254,6 +305,7 @@ export default function SpellSnake({onActiveChange}) {
         };
 
         window.addEventListener('keydown', onKey);
+        document.addEventListener('visibilitychange', onHide);
         canvas.addEventListener('pointerdown', onDown);
         canvas.addEventListener('pointermove', onMove);
         canvas.addEventListener('pointerup', onUp);
@@ -262,6 +314,8 @@ export default function SpellSnake({onActiveChange}) {
 
         return () => {
             window.removeEventListener('keydown', onKey);
+            document.removeEventListener('visibilitychange', onHide);
+            pauseRef.current = null;
             canvas.removeEventListener('pointerdown', onDown);
             canvas.removeEventListener('pointermove', onMove);
             canvas.removeEventListener('pointerup', onUp);
@@ -310,7 +364,16 @@ export default function SpellSnake({onActiveChange}) {
                             </>
                         )}
                         {state === 'playing' && (
-                            <p>{touch ? 'Swipe to steer. Walls wrap around. Avoid red letters and your tail.' : 'Steer with W A S D or the arrow keys. Walls wrap around. Avoid red letters and your tail.'}</p>
+                            <>
+                                <p>
+                                    {paused
+                                        ? (touch ? 'Paused. Tap Resume to carry on.' : 'Paused. Press Space or Resume to carry on.')
+                                        : (touch ? 'Swipe to steer. Walls wrap around. Avoid red letters and your tail.' : 'Steer with W A S D or the arrow keys. Space pauses. Walls wrap around. Avoid red letters and your tail.')}
+                                </p>
+                                <button type="button" className="snake__btn" onClick={() => pauseRef.current?.()}>
+                                    {paused ? 'Resume' : 'Pause'}
+                                </button>
+                            </>
                         )}
                         {state === 'over' && (
                             <>

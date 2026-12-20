@@ -526,6 +526,8 @@ The waiting game shown while the free server wakes up.
   up to two turns can be queued, so quick key presses are not lost.
 - **Speed**: about 3.3 steps per second at the start, speeding up with the score to about 6 steps per second.
   Slower again if the browser asks for reduced motion.
+- **Pause**: Space (or the Pause button, useful on phones) freezes the game and dims the board; pressing it again
+  resumes after a short get-ready pause. The game also pauses by itself when you switch to another tab.
 - **Sound**: `playSound` from `utils/soundEngine.js`: `click` on a turn, `hit` for each letter (the pitch climbs
   through the word), `win` for a finished word, `go` at the start, `best` or `lose` at the end.
 - **Drawing and input** (`SpellSnake.jsx`): a canvas that picks a wide board (24×10) or a narrow one (12×11)
