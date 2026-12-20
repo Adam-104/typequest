@@ -1,45 +1,49 @@
 import QuickJump from './components/QuickJump';
 import './App.css';
 import './styles/mobile-nav.css';
-import {useEffect, useRef, useState} from 'react';
+import {Suspense, lazy, useEffect, useRef, useState} from 'react';
 import AuthLoading from './components/AuthLoading.jsx';
 import {useWake} from './context/WakeContext.jsx';
-import {Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams} from 'react-router-dom';
+import {Navigate, NavLink, Route, Routes, useLocation, useNavigate} from 'react-router-dom';
 import {useAuth} from './context/AuthContext';
 import {usePlayer} from './context/PlayerContext';
 import ConfirmDialog from './components/ConfirmDialog';
 import PageHeader from './components/PageHeader';
 import StatCard from './components/StatCard';
-import HistoryPage from './pages/HistoryPage';
-import LeaderboardPage from './pages/LeaderboardPage';
-import AchievementsPage from './pages/AchievementsPage';
 import LearnPage from './pages/LearnPage';
-import LessonPage from './pages/LessonPage';
-import PracticePage from './pages/PracticePage';
-import SettingsPage from './pages/SettingsPage';
-import VerifyEmailPage from './pages/VerifyEmailPage';
-import {PrivacyPage, TermsPage} from './pages/LegalPage';
 import {useCurriculum} from './context/CurriculumContext';
 import {getAllLessons, getNextLesson} from './data/curriculum';
-import {levelProgress, rankTitle, summarizeHistory, weekActivity} from './utils/progression';
-import AdminOverview from './pages/admin/AdminOverview';
-import AdminUsers from './pages/admin/AdminUsers';
-import AdminScores from './pages/admin/AdminScores';
-import AdminContent from './pages/admin/AdminContent';
-import AdminLessons from './pages/admin/AdminLessons';
+import {levelProgress, lessonActivity, rankTitle, summarizeHistory, weekActivity} from './utils/progression';
 import {useLessonProgress} from './context/LessonProgressContext';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import WelcomePage from './pages/WelcomePage';
-import ResetPassword from './pages/ResetPassword';
 import NotFoundPage from './pages/NotFoundPage';
 import RotatePrompt from './components/RotatePrompt';
 import TitleManager from './components/TitleManager';
-import TypingSpeedGame from './components/games/TypingSpeedGame';
-import TypingRacerGame from './components/games/TypingRacerGame';
-import WordSurvivalGame from './components/games/WordSurvivalGame';
-import SpaceMissionGame from './components/games/SpaceMissionGame';
-import NinjaWordStrikeGame from './components/games/NinjaWordStrikeGame';
+
+// Pages people open less often load when needed, so the first screen is smaller.
+const HistoryPage = lazy(() => import('./pages/HistoryPage'));
+const LeaderboardPage = lazy(() => import('./pages/LeaderboardPage'));
+const AchievementsPage = lazy(() => import('./pages/AchievementsPage'));
+const LessonPage = lazy(() => import('./pages/LessonPage'));
+const PracticePage = lazy(() => import('./pages/PracticePage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage'));
+const AdminOverview = lazy(() => import('./pages/admin/AdminOverview'));
+const AdminUsers = lazy(() => import('./pages/admin/AdminUsers'));
+const AdminScores = lazy(() => import('./pages/admin/AdminScores'));
+const AdminContent = lazy(() => import('./pages/admin/AdminContent'));
+const AdminLessons = lazy(() => import('./pages/admin/AdminLessons'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
+const TypingSpeedGame = lazy(() => import('./components/games/TypingSpeedGame'));
+const TypingRacerGame = lazy(() => import('./components/games/TypingRacerGame'));
+const WordSurvivalGame = lazy(() => import('./components/games/WordSurvivalGame'));
+const SpaceMissionGame = lazy(() => import('./components/games/SpaceMissionGame'));
+const NinjaWordStrikeGame = lazy(() => import('./components/games/NinjaWordStrikeGame'));
+const PrivacyPage = lazy(() => import('./pages/LegalPage').then((module) => ({default: module.PrivacyPage})));
+const TermsPage = lazy(() => import('./pages/LegalPage').then((module) => ({default: module.TermsPage})));
+
 
 
 const games = [
@@ -178,7 +182,8 @@ function ProfileSection() {
 function Sidebar() {
     const {isAdmin} = useAuth();
     const {history} = usePlayer();
-    const week = weekActivity(history);
+    const {progress} = useLessonProgress();
+    const week = weekActivity([...history, ...lessonActivity(progress)]);
     const items = isAdmin ? [...navigation, adminNavigation] : navigation;
 
     return (
@@ -618,7 +623,8 @@ function Dashboard() {
     const {profile, history, loading, error, reload} = usePlayer();
     const username = user?.username || 'Player';
 
-    const summary = summarizeHistory(history);
+    const {progress: lessonProgress} = useLessonProgress();
+    const summary = summarizeHistory(history, lessonActivity(lessonProgress));
     const level = profile?.level ?? 1;
     const hasGames = history.length > 0;
 
@@ -793,23 +799,6 @@ function ProtectedLayout({ children }) {
     );
 }
 
-// Auth guard for full-screen pages that do not use the sidebar layout.
-function ProtectedRoute({children}) {
-    const {isAuthenticated, loading} = useAuth();
-
-    if (loading) {
-        return (
-            <AuthLoading/>
-        );
-    }
-
-    if (!isAuthenticated) {
-        return <Navigate to="/login" replace/>;
-    }
-
-    return children;
-}
-
 // Pages only admins may open. The server checks the role again on every call.
 function AdminRoute({children}) {
     const {isAdmin, loading} = useAuth();
@@ -941,6 +930,7 @@ function App() {
         <TitleManager/>
         <QuickJump/>
         <RotatePrompt/>
+        <Suspense fallback={<div className="page-loading" role="status">Loading…</div>}>
         <Routes>
             <Route
                 path="/login"
@@ -1097,6 +1087,7 @@ function App() {
 
             <Route path="*" element={<NotFoundPage/>}/>
         </Routes>
+        </Suspense>
         </StartupGate>
     );
 }

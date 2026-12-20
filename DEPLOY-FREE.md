@@ -1,6 +1,6 @@
 # Deploy TypeQuest for free
 
-Frontend on Vercel, backend on Render, MySQL on Aiven. No domain and no credit card.
+Frontend on Vercel, backend on Render, a free MySQL-compatible database on TiDB Cloud (the live site uses it). No domain and no credit card.
 You get addresses like `https://typequest.vercel.app` with HTTPS included.
 
 **Free-tier trade-offs (read once):**
@@ -8,22 +8,27 @@ You get addresses like `https://typequest.vercel.app` with HTTPS included.
   after that takes 30 to 60 seconds. Everything works; it is only slow once.
 - It has 512 MB of memory. The Dockerfile is tuned for that, but a busy day could still
   run it out of memory. If that happens often, that is the moment to pay for a bigger plan.
-- Aiven's free MySQL (1 GB) may be powered off after a long idle period. You get a
-  notice, and you switch it back on from its dashboard.
+- TiDB Cloud Starter has a free usage quota and may pause a cluster that is not used for a while.
+  The first request after a pause is slow; if the cluster says it is paused, resume it from its dashboard.
+  (Aiven, used earlier, ended its free MySQL plan in December 2026.)
 - Free plans change. Check each site's current limits before you rely on them.
 
 ## 1. Push the code to GitHub
 Your repo is `Adam-104/typequest`. Commit and push the project, with `frontend/` inside it.
 Never commit a real `.env` file.
 
-## 2. Database (Aiven)
-1. Sign up at aiven.io, create a service: **MySQL → Free plan**.
-2. When it is running, open it and copy the **Host**, **Port**, **User** and **Password**.
-3. Your `DB_URL` is:
-   `jdbc:mysql://HOST:PORT/typequest?sslMode=REQUIRED`
-   (Use the **Host** and **Port** fields from Aiven. Do not paste Aiven's "Service URI" that
-   starts with `mysql://`; Java cannot read it and the app will fail to start.)
-   `DB_USERNAME` is the user (usually `avnadmin`) and `DB_PASSWORD` the password.
+## 2. Database (TiDB Cloud Starter)
+1. Sign up at tidbcloud.com and create a **Starter** cluster. Pick the region closest to your Render
+   region (Singapore for `typequest-api-sg`).
+2. Open **Connect**, generate a password, and note the **Host**, **Port** (4000), **User** and **Password**.
+   TiDB usernames carry a prefix, for example `abc123.root`. Use the full name.
+3. Create the empty database once: `CREATE DATABASE typequest;` (SQL Editor in the TiDB console, or any MySQL client).
+4. Your `DB_URL` is:
+   `jdbc:mysql://HOST:4000/typequest?sslMode=VERIFY_IDENTITY`
+   (Use the host from the Connect dialog. Do not paste a `mysql://` URI; Java cannot read it and the app will
+   fail to start.) `DB_USERNAME` is the full prefixed user and `DB_PASSWORD` the password.
+5. Flyway creates the tables on the first start. Moving existing data from another MySQL is described in
+   section 4 of the README ("Moving a database").
 
 ## 3. Email (Brevo, free 300 emails a day)
 1. Sign up at brevo.com and verify your own email address as the sender (Senders & IP).
@@ -69,6 +74,8 @@ then log in with the admin email and open `/admin`.
 ## Keeping it awake (optional)
 A free monitor such as UptimeRobot can open `/actuator/health` every 5 minutes so the
 first visitor does not wait. Render's 750 free hours a month cover one service running all month.
+This project does not use one: the pings would use up the free hours, and the waiting-screen game (Spell Snake)
+makes the one slow start bearable.
 
 ## Later
 When you have a domain, add it in Vercel and Render, then update the three URLs in step 6.
@@ -92,19 +99,20 @@ Share your **production domain** instead: Vercel → your project → Settings �
 If it is still protected, turn off *Vercel Authentication* in Settings → Deployment Protection.
 
 **The app is very slow the first time.**
-Free Render services sleep after 15 minutes. The site wakes the server as soon as someone opens it, and
-the login page shows a "waking up" hint. To avoid the wait, make a free UptimeRobot monitor for
-`https://YOUR-API.onrender.com/actuator/health` every 5 minutes.
+Free Render services sleep after 15 minutes. The site wakes the server as soon as someone opens it (one request
+to `/actuator/health`), and while the server starts the loading, login and register screens show a "waking up"
+notice with a small game (Spell Snake) to play. A monitor that pings the API every few minutes would avoid the
+wait, but it uses up your free Render hours, so this project does not use one.
 Tables are managed by Flyway (`src/main/resources/db/migration`). The first deploy with Flyway marks your existing
 database as version 1 without changing it. Once the app has started successfully with that deploy, set
 `JPA_DDL_AUTO` to `validate` in Render (Environment) and redeploy: Hibernate then only checks the tables.
 If validate ever refuses to start, the log names the column that differs from the code.
 
-**Never share a database URI or password.** If one appears in a log or a chat, reset it in Aiven.
+**Never share a database URI or password.** If one appears in a log or a chat, reset the password in TiDB Cloud (Connect) and update `DB_PASSWORD` on Render.
 
 ## Moving the API to another region (Singapore)
 
-Why: the Aiven database is in Bangalore (DigitalOcean, `blr`). An API in Oregon pays about a quarter of a second for every database round trip, so a simple page took over 2 seconds in the first benchmark. Singapore is the closest Render region to Bangalore. Render cannot move an existing service, so you create a second one and switch over. Do not change `region` in `render.yaml` for the existing service.
+Why: the original database was in Bangalore. An API in Oregon pays about a quarter of a second for every database round trip, so a simple page took over 2 seconds in the first benchmark. Singapore is the closest Render region to the database (TiDB Cloud runs in Singapore too). Render cannot move an existing service, so you create a second one and switch over. Do not change `region` in `render.yaml` for the existing service.
 
 1. Render: **New +**, **Web Service**, pick `Adam-104/typequest`. Name `typequest-api-sg`, **Region: Singapore**, Runtime **Docker**, Instance type **Free**, Health Check Path `/actuator/health`.
 2. **Environment**: copy every variable from the old `typequest-api` service (same names, same values). Keep the same `TYPEQUEST_JWT_SECRET` so signed-in players stay signed in. Set `JPA_DDL_AUTO` to `validate`. Optionally add these to the end of `DB_URL`, joined with `&`:
@@ -114,8 +122,7 @@ Why: the Aiven database is in Bangalore (DigitalOcean, `blr`). An API in Oregon 
    `node scripts/api-benchmark.mjs https://<new-address> you@example.com YourPassword`
    Compare with the Oregon numbers. `/api/lessons` should be much faster.
 5. Switch the frontend: in Vercel set `VITE_API_BASE_URL` to the new address (no slash at the end), then **Redeploy** (the value is baked in at build time). `TYPEQUEST_CORS_ALLOWED_ORIGINS`, `PASSWORD_RESET_BASE_URL` and `EMAIL_VERIFICATION_BASE_URL` point at the website, so they do not change.
-6. Point the UptimeRobot monitor at the new `/actuator/health`.
-7. When the site works on the new API, suspend or delete the old `typequest-api` service.
+6. When the site works on the new API, suspend or delete the old `typequest-api` service.
 
-Free hours: Render gives the free plan about 750 instance hours a month for the whole workspace. Two services kept awake at the same time would use them twice as fast, so do not ping both. Suspend the old one soon after the switch.
+Free hours: Render gives the free plan about 750 instance hours a month for the whole workspace. Two services kept awake at the same time would use them twice as fast, so do not keep both awake. Suspend the old one soon after the switch.
 

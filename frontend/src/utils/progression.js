@@ -53,7 +53,16 @@ function dayKey(date) {
     return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 }
 
-function calculateStreak(history) {
+export const WEEKLY_GOAL_DAYS = 5;
+
+// Dates of lesson work, shaped like game history so streaks can count both.
+export function lessonActivity(progress = {}) {
+    return Object.values(progress)
+        .map((entry) => ({playedAt: entry.updatedAt || entry.completedAt}))
+        .filter((entry) => entry.playedAt);
+}
+
+export function calculateStreak(history) {
     const days = new Set(
         history
             .map((game) => new Date(game.playedAt))
@@ -78,9 +87,10 @@ function calculateStreak(history) {
     return streak;
 }
 
-export function summarizeHistory(history = []) {
+// extraDays: lesson activity (see lessonActivity) that also keeps the streak going.
+export function summarizeHistory(history = [], extraDays = []) {
     if (history.length === 0) {
-        return {bestWpm: 0, avgWpm: 0, avgAccuracy: 0, streak: 0};
+        return {bestWpm: 0, avgWpm: 0, avgAccuracy: 0, streak: calculateStreak(extraDays)};
     }
 
     const recent = history.slice(0, 10);
@@ -91,7 +101,7 @@ export function summarizeHistory(history = []) {
         bestWpm: Math.round(Math.max(...history.map((game) => game.wpm))),
         avgWpm: Math.round(average(recent.map((game) => game.wpm))),
         avgAccuracy: Math.round(average(recent.map((game) => game.accuracy))),
-        streak: calculateStreak(history),
+        streak: calculateStreak([...history, ...extraDays]),
     };
 }
 

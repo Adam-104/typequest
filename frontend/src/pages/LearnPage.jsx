@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 
 import PageHeader from '../components/PageHeader';
-import {RecentActivity, ResumeCard} from '../components/learn/LearnExtras';
+import {RecentActivity, ResumeCard, WeakKeys, WeekGoal} from '../components/learn/LearnExtras';
 import {ErrorState, LoadingRows} from '../components/PageStates';
 import {useAuth} from '../context/AuthContext';
 import {useLessonProgress} from '../context/LessonProgressContext';
@@ -93,6 +93,12 @@ export default function LearnPage() {
 
                     {!searching && isAuthenticated && <ResumeCard/>}
                     {!searching && isAuthenticated && <RecentActivity/>}
+                    {!searching && isAuthenticated && (
+                        <div className="lp-glance">
+                            <WeekGoal/>
+                            <WeakKeys/>
+                        </div>
+                    )}
 
                     <section className="lp-hero" aria-label="Your progress">
                         <div className="lp-hero-main">

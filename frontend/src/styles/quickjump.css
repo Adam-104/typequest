@@ -67,3 +67,9 @@
     color: var(--ink-soft);
     font-size: 0.8rem;
 }
+
+.page-loading {
+    padding: 3rem 1rem;
+    color: var(--ink-soft);
+    text-align: center;
+}

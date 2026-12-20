@@ -11,7 +11,7 @@ progress.
 |---|---|
 | Backend (`src/`) | Java 25, Spring Boot 4.1, Spring Security (JWT), Spring Data JPA / Hibernate, Flyway migrations, MySQL-compatible database (MySQL locally, TiDB Cloud in production), Brevo (HTTP API or SMTP) |
 | Frontend (`frontend/`) | React 19, React Router 7, Vite 8, plain CSS (no UI library) |
-| Tests | JUnit 5, Mockito, Spring Boot Test (over 110 backend tests), frontend checks in CI (lint, build, CSP check, dependency audit) |
+| Tests | JUnit 5, Mockito, Spring Boot Test (over 110 backend tests), Vitest (frontend unit tests), frontend checks in CI (lint, tests, build, CSP check, dependency audit) |
 | Ops | Docker, docker compose, GitHub Actions CI, Render + Vercel + TiDB Cloud (free hosting guide) |
 
 ---
@@ -92,6 +92,8 @@ progress, earn XP and join the leaderboard.
   a card for your unfinished or last lesson, and a **Recent activity** list of your latest lessons and games.
   Each row is a link: games open fresh at their start screen, and a lesson you stopped halfway asks whether to
   **Continue** from where you were or **Start fresh**.
+- **Streak, weekly goal and weak keys**: the Learn page shows your day streak (a game or a lesson both count), a
+  weekly goal of 5 active days, and the keys you miss most with a link to practise them.
 - **Quick jump**: press **/** (or **Ctrl+K**) anywhere after signing in to jump to a lesson, game or page by name.
   It stays out of the way on lesson, game and practice screens, where keys are for typing.
 - **Accessibility**: a "Skip to content" link, text colours checked for contrast in both themes, reduced-motion
@@ -556,6 +558,9 @@ The waiting game shown while the free server wakes up.
   The Learn page's card buttons pass `{resume: 'continue' | 'fresh'}` in the route state so you are not asked
   twice. `useTypingDrill` has `restore()` (put the text and clock back, so time away does not count) and
   `snapshot()` (what to save).
+- **Streak and weekly goal** (`WeekGoal`): `calculateStreak` and `weekActivity` in `utils/progression.js` take game
+  history plus `lessonActivity(progress)`, so lesson days keep a streak alive. The goal is `WEEKLY_GOAL_DAYS` (5).
+- **Keys to work on** (`WeakKeys`): the browser's own key statistics (`utils/keyStats.js`), keys with misses only.
 - **Search**: filters the lesson list in the browser by title, description, level and lesson id; Enter opens the
   first match.
 - **Quick jump** (`QuickJump.jsx`): a keyboard-driven dialog (combobox + listbox, arrow keys, Enter, Esc) over
@@ -721,12 +726,13 @@ refused afterwards, and their existing access token stops working when it expire
 | Errors / app | `GlobalExceptionHandlerTest`, `TypequestApplicationTests` (context starts) |
 
 `.github/workflows/ci.yml` runs on every push and pull request: starts MySQL 8.4, runs `./mvnw -B verify` on
-Java 25, then, for the frontend, `npm ci`, `npm run lint`, `npm run build`, `node scripts/check-csp.mjs` (the
+Java 25, then, for the frontend, `npm ci`, `npm run lint`, `npm test` (Vitest unit tests in `src/**/*.test.js`: Spell Snake rules, lesson drafts,
+streaks, time formatting), `npm run build`, `node scripts/check-csp.mjs` (the
 Content-Security-Policy still allows the inline theme script) and `npm audit --audit-level=high`; finally it checks
 that both Docker images still build. If the audit step fails, run `npm audit fix` inside `frontend/`, commit the
 updated `package-lock.json`, and push.
 
-Run the same checks yourself before releasing: `./mvnw test`, then in `frontend/`: `npm run lint`, `npm run build`, `node scripts/check-csp.mjs` and `npm audit --audit-level=high`.
+Run the same checks yourself before releasing: `./mvnw test`, then in `frontend/`: `npm run lint`, `npm test`, `npm run build`, `node scripts/check-csp.mjs` and `npm audit --audit-level=high`.
 
 ---
 
@@ -796,6 +802,8 @@ notice stays with it.
 ## Changelog
 
 **December 2026: Learn page**
+- Streak (lessons count too), weekly goal and weak-keys cards; pages and games now load on demand (first JavaScript
+  about 20% smaller); Vitest unit tests run in CI; deploy guide updated for TiDB.
 - Search box, "pick up where you left off" card and Recent activity list on the Learn page; lesson progress is
   saved while typing so an unfinished lesson can be continued or restarted; quick jump with `/` or Ctrl+K;
   pause (Space) and sound effects in Spell Snake.
