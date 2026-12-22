@@ -6,6 +6,7 @@ const TABS = [
     {to: '/admin/scores', label: 'Scores'},
     {to: '/admin/content', label: 'Content'},
     {to: '/admin/lessons', label: 'Lessons'},
+    {to: '/admin/audit', label: 'Activity'},
 ];
 
 export default function AdminTabs() {

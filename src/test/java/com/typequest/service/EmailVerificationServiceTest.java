@@ -169,11 +169,16 @@ class EmailVerificationServiceTest {
     }
 
     @Test
-    void emailChangeToATakenAddressIsRejected() {
+    void emailChangeToATakenAddressLooksLikeSuccessAndWarnsTheOwner() {
+        User owner = new User();
+        owner.setEmail("taken@example.com");
         when(passwordEncoder.matches("right", "hash")).thenReturn(true);
-        when(userRepository.existsByEmail("taken@example.com")).thenReturn(true);
+        when(userRepository.findByEmail("taken@example.com")).thenReturn(java.util.Optional.of(owner));
 
-        assertThrows(EmailAlreadyExistsException.class,
-                () -> service.requestEmailChange(5L, "right", "taken@example.com"));
+        service.requestEmailChange(5L, "right", "taken@example.com");
+
+        verify(emailService).sendAlreadyRegisteredEmail(eq("taken@example.com"), anyString());
+        verify(emailService, never()).sendEmailChangeEmail(anyString(), anyString());
+        verify(tokenRepository, never()).save(any());
     }
 }

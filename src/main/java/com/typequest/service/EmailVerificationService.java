@@ -18,6 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 // Confirming an email address, and changing it. Both work by emailing a
 // single-use link.
@@ -67,6 +68,17 @@ public class EmailVerificationService {
         }
     }
 
+    // Someone tried to sign up with (or move to) an address that already has
+    // an account. The page says nothing of it; the owner gets this email.
+    public void sendAlreadyRegisteredNotice(User owner) {
+        try {
+            emailService.sendAlreadyRegisteredEmail(owner.getEmail(), siteLink("/login"));
+        } catch (MailException exception) {
+            log.warn("Could not send the already-registered notice to user {}: {}",
+                    owner.getId(), exception.getMessage());
+        }
+    }
+
     @Transactional
     public void resend(Long userId) {
         User user = findUser(userId);
@@ -94,8 +106,14 @@ public class EmailVerificationService {
             throw new IllegalArgumentException("That is already your email address.");
         }
 
-        if (userRepository.existsByEmail(email)) {
-            throw new EmailAlreadyExistsException("An account with this email already exists.");
+        // Same answer whether or not the address is taken, so this cannot be
+        // used to find out who has an account. The real owner is told instead.
+        Optional<User> owner = userRepository.findByEmail(email);
+
+        if (owner.isPresent()) {
+            sendAlreadyRegisteredNotice(owner.get());
+
+            return;
         }
 
         String raw = issue(user, EmailToken.CHANGE, email);
@@ -170,6 +188,12 @@ public class EmailVerificationService {
         tokenRepository.save(token);
 
         return raw;
+    }
+
+    private String siteLink(String path) {
+        String site = EmailTemplates.siteOf(verifyBaseUrl);
+
+        return (site == null ? verifyBaseUrl : site) + path;
     }
 
     private String link(String rawToken) {

@@ -184,13 +184,19 @@ public class AdminService {
         );
     }
 
+    // Returns a short description of what was removed, for the audit log.
     @Transactional
-    public void deleteGame(Long gameId) {
-        if (!gameRepository.existsById(gameId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Game result not found.");
-        }
+    public String deleteGame(Long gameId) {
+        GameResult game = gameRepository.findById(gameId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Game result not found."));
+
+        String description = usernameOf(game) + ": " + game.getGameType()
+                + ", " + game.getWpm() + " WPM";
 
         gameRepository.deleteById(gameId);
+
+        return description;
     }
 
     // ---- Achievements --------------------------------------------------

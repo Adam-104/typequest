@@ -1,6 +1,8 @@
 package com.typequest.service;
 
 import com.typequest.dto.AdminDtos.UserUpdate;
+import com.typequest.model.GameResult;
+import com.typequest.model.GameType;
 import com.typequest.model.Role;
 import com.typequest.model.User;
 import com.typequest.repository.AchievementRepository;
@@ -23,6 +25,7 @@ class AdminServiceTest {
 
     private UserRepository userRepository;
     private RefreshTokenRepository refreshTokenRepository;
+    private GameRepository gameRepository;
     private AdminService service;
 
     @BeforeEach
@@ -30,9 +33,11 @@ class AdminServiceTest {
         userRepository = mock(UserRepository.class);
         refreshTokenRepository = mock(RefreshTokenRepository.class);
 
+        gameRepository = mock(GameRepository.class);
+
         service = new AdminService(
                 userRepository,
-                mock(GameRepository.class),
+                gameRepository,
                 mock(LessonProgressRepository.class),
                 mock(AchievementRepository.class),
                 mock(PassageRepository.class),
@@ -111,5 +116,32 @@ class AdminServiceTest {
 
         assertThrows(ResponseStatusException.class,
                 () -> service.unlockUser(99L));
+    }
+
+    @Test
+    void deletingAGameDescribesWhatWasRemoved() {
+        User player = new User();
+        player.setUsername("ace");
+
+        GameResult game = new GameResult();
+        game.setUser(player);
+        game.setGameType(GameType.WORD_SURVIVAL);
+        game.setWpm(80);
+
+        when(gameRepository.findById(9L)).thenReturn(Optional.of(game));
+
+        String description = service.deleteGame(9L);
+
+        assertEquals("ace: WORD_SURVIVAL, 80 WPM", description);
+        verify(gameRepository).deleteById(9L);
+    }
+
+    @Test
+    void deletingAMissingGameIsNotFound() {
+        ResponseStatusException error =
+                assertThrows(ResponseStatusException.class, () -> service.deleteGame(404L));
+
+        assertEquals(404, error.getStatusCode().value());
+        verify(gameRepository, never()).deleteById(any());
     }
 }

@@ -1,18 +1,22 @@
 package com.typequest;
 
 import com.typequest.dto.RegisterRequest;
-import com.typequest.exception.EmailAlreadyExistsException;
 import com.typequest.exception.UsernameAlreadyExistsException;
 import com.typequest.model.User;
 import com.typequest.repository.UserRepository;
 import com.typequest.service.AuthService;
+import com.typequest.service.EmailVerificationService;
 import com.typequest.service.JwtService;
 import com.typequest.service.RefreshTokenService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -26,6 +30,7 @@ class AuthServiceRegisterTest {
     private UserRepository userRepository;
     private PasswordEncoder passwordEncoder;
     private AuthService authService;
+    private EmailVerificationService verification;
 
     @BeforeEach
     void setUp() {
@@ -39,6 +44,9 @@ class AuthServiceRegisterTest {
                 mock(JwtService.class),
                 mock(RefreshTokenService.class)
         );
+
+        verification = mock(EmailVerificationService.class);
+        ReflectionTestUtils.setField(authService, "emailVerificationService", verification);
     }
 
     private RegisterRequest request(String username, String email, String password) {
@@ -90,11 +98,55 @@ class AuthServiceRegisterTest {
     }
 
     @Test
-    void raceOnEmailIsReportedAsEmailTaken() {
+    void knownEmailGetsTheSameAnswerAsANewOne() {
+        String fresh = authService.register(request("ace", "new@example.com", "a-long-password"));
+
+        User owner = new User();
+        owner.setEmail("owner@example.com");
+        when(userRepository.findByEmail("owner@example.com")).thenReturn(Optional.of(owner));
+
+        String known = assertDoesNotThrow(
+                () -> authService.register(request("other", "Owner@Example.com", "a-long-password")));
+
+        assertEquals(fresh, known);
+    }
+
+    @Test
+    void knownEmailCreatesNoAccountAndWarnsTheOwner() {
+        User owner = new User();
+        owner.setEmail("owner@example.com");
+        when(userRepository.findByEmail("owner@example.com")).thenReturn(Optional.of(owner));
+
+        authService.register(request("other", "owner@example.com", "a-long-password"));
+
+        verify(userRepository, never()).save(any());
+        verify(verification).sendAlreadyRegisteredNotice(owner);
+        verify(verification, never()).sendVerification(any());
+    }
+
+    @Test
+    void knownEmailIsCheckedBeforeTheUsername() {
+        User owner = new User();
+        when(userRepository.findByEmail("owner@example.com")).thenReturn(Optional.of(owner));
+        when(userRepository.existsByUsernameIgnoreCase("taken")).thenReturn(true);
+
+        assertDoesNotThrow(
+                () -> authService.register(request("taken", "owner@example.com", "a-long-password")));
+    }
+
+    @Test
+    void raceOnEmailGivesTheNeutralAnswerAndWarnsTheOwner() {
+        User owner = new User();
+        owner.setEmail("new@example.com");
         when(userRepository.save(any())).thenThrow(new DataIntegrityViolationException(
                 "x", new RuntimeException("Duplicate entry 'a@b.c' for key 'users.uk_users_email'")));
+        // Not there at the first check, there by the time the insert lost the race.
+        when(userRepository.findByEmail("new@example.com"))
+                .thenReturn(Optional.empty(), Optional.of(owner));
 
-        assertThrows(EmailAlreadyExistsException.class,
+        assertDoesNotThrow(
                 () -> authService.register(request("ace", "new@example.com", "a-long-password")));
+
+        verify(verification).sendAlreadyRegisteredNotice(owner);
     }
 }

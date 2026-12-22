@@ -60,6 +60,18 @@ public final class AdminDtos {
     ) {
     }
 
+    public record AuditRow(
+            Long id,
+            String admin,
+            String action,
+            String targetType,
+            Long targetId,
+            String targetLabel,
+            String details,
+            LocalDateTime createdAt
+    ) {
+    }
+
     // Every field is optional: only the ones sent are changed.
     public record UserUpdate(
             Boolean disabled,

@@ -34,6 +34,9 @@ export const adminService = {
     deleteGame: (authRequest, id) =>
         authRequest(`/api/admin/games/${id}`, {method: 'DELETE'}),
 
+    auditLog: (authRequest, {page = 0, size = 20} = {}) =>
+        authRequest(`/api/admin/audit-log${query({page, size})}`),
+
     achievements: (authRequest) => authRequest('/api/achievements'),
 
     updateAchievement: (authRequest, id, body) =>

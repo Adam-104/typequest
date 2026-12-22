@@ -118,6 +118,41 @@ final class EmailTemplates {
                         """.formatted(link)));
     }
 
+    static Message alreadyRegistered(String loginLink) {
+        return build(new Content(
+                "Someone tried to sign up with your email",
+                "You already have a TypeQuest account.",
+                "You already have an account",
+                "Someone just tried to create a TypeQuest account with this email address, but it is "
+                        + "already registered. If that was you, sign in instead. If you forgot your "
+                        + "password, use \"Forgot password\" on the sign-in page.",
+                "Go to sign in",
+                loginLink,
+                null,
+                null,
+                null,
+                "If you did not try to sign up, you can ignore this email. Your account and password "
+                        + "have not changed.",
+                """
+                        Hello TypeQuest player,
+
+                        Someone just tried to create a TypeQuest account with this email address,
+                        but it is already registered.
+
+                        If that was you, sign in here:
+
+                        %s
+
+                        If you forgot your password, use "Forgot password" on the sign-in page.
+
+                        If you did not try to sign up, you can ignore this email. Your account and
+                        password have not changed.
+
+                        Happy typing,
+                        TypeQuest Team
+                        """.formatted(loginLink)));
+    }
+
     static Message test() {
         return build(new Content(
                 "TypeQuest Email Configuration Test",

@@ -373,6 +373,7 @@ Base path `/api`. "Auth" means `Authorization: Bearer <access token>` is require
 | `GET /admin/games`, `DELETE /admin/games/{id}` | Moderate results. |
 | `PUT /admin/achievements/{id}` | Edit name, description, icon, XP. |
 | `GET/POST /admin/passages`, `PUT/DELETE /admin/passages/{id}`, `POST /admin/passages/import` | Manage game texts; import skips duplicates. |
+| `GET /admin/audit-log?page=&size=` | Admin activity log, newest first (who changed what, and when). |
 | `PUT /admin/lessons/{id}` | Edit one lesson's text and practice words. Lessons cannot be added or removed, because saved progress points at their ids. |
 
 ---
@@ -451,7 +452,7 @@ wrong theme).
 | `/learn/lesson/:id` | everyone for level 1 (`1-*`), players for the rest | `LessonPage` |
 | `/games`, `/learn`, `/history`, `/leaderboard`, `/achievements`, `/settings` | players (`MemberLayout`; visitors are sent home) | list pages inside the sidebar layout |
 | any other address | everyone | `NotFoundPage` (404) |
-| `/admin`, `/admin/users`, `/admin/scores`, `/admin/content`, `/admin/lessons` | admins (`AdminRoute`) | admin pages |
+| `/admin`, `/admin/users`, `/admin/scores`, `/admin/content`, `/admin/lessons`, `/admin/audit` | admins (`AdminRoute`) | admin pages |
 
 `ProtectedLayout` wraps a page in the sidebar (`Sidebar`, `ProfileSection` with the logout dialog) and the phone
 navigation (`MobileNav`). Both use the `useLogoutDialog` hook in `App.jsx`, so Log out looks and works the same
@@ -683,6 +684,13 @@ refused afterwards, and their existing access token stops working when it expire
 - **Passwords**: BCrypt, 12–72 bytes, one policy for sign-up, reset and change.
 - **Login protection**: identical error for "no such user" and "wrong password"; 5 wrong passwords lock the
   account for 15 minutes; the row is locked in the database so parallel attempts cannot dodge the counter.
+- **Sign-up does not reveal who has an account**: registering with an address that already exists gets the same
+  answer as a new address (no account is created; the real owner gets an email saying someone tried, with a
+  sign-in link). Changing your email in Settings behaves the same. Usernames are public on the leaderboard, so
+  "username taken" is still shown.
+- **Admin audit log**: every admin change (player edits, XP reset, unlock, deleted scores, passages, achievements,
+  lessons) is written to `admin_audit_log` and shown at `/admin/audit`. There is no edit or delete endpoint for it,
+  and a failed log write never blocks the admin's action.
 - **Tokens**: short access tokens (15 min, HS256); refresh tokens are random, stored only as SHA-256, **rotated**
   on every use, revoked on logout, password change/reset and disabling. Email and reset tokens are random,
   single-use, time-limited and stored only as hashes.
@@ -800,6 +808,10 @@ Released under the [MIT License](LICENSE). You may use, copy and change the code
 notice stays with it.
 
 ## Changelog
+
+**December 2026: backend hardening**
+- Sign-up and email change no longer reveal whether an address is registered; the owner is emailed instead.
+- Admin audit log (`V4__admin_audit_log.sql`, `GET /api/admin/audit-log`, "Activity" tab in the admin area).
 
 **December 2026: Learn page**
 - Streak (lessons count too), weekly goal and weak-keys cards; pages and games now load on demand (first JavaScript

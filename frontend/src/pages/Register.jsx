@@ -90,9 +90,9 @@ export default function Register() {
             if (engagedRef.current) {
                 // The player is in the middle of the game: let them finish, then continue.
                 setRegistered(true);
-                setSuccess('Account created! We emailed you a link to confirm your address. Finish your run, then continue to sign in.');
+                setSuccess('Almost there! Check your email to confirm your address. Finish your run, then continue to sign in.');
             } else {
-                setSuccess('Account created! We emailed you a link to confirm your address. Redirecting to sign in...');
+                setSuccess('Almost there! Check your email to confirm your address. Redirecting to sign in...');
 
                 window.setTimeout(() => {
                     navigate('/login', {replace: true});

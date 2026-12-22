@@ -35,6 +35,7 @@ const AdminUsers = lazy(() => import('./pages/admin/AdminUsers'));
 const AdminScores = lazy(() => import('./pages/admin/AdminScores'));
 const AdminContent = lazy(() => import('./pages/admin/AdminContent'));
 const AdminLessons = lazy(() => import('./pages/admin/AdminLessons'));
+const AdminAudit = lazy(() => import('./pages/admin/AdminAudit'));
 const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 const TypingSpeedGame = lazy(() => import('./components/games/TypingSpeedGame'));
 const TypingRacerGame = lazy(() => import('./components/games/TypingRacerGame'));
@@ -1039,6 +1040,7 @@ function App() {
             <Route path="/admin/scores" element={<AdminRoute><AdminScores/></AdminRoute>}/>
             <Route path="/admin/content" element={<AdminRoute><AdminContent/></AdminRoute>}/>
             <Route path="/admin/lessons" element={<AdminRoute><AdminLessons/></AdminRoute>}/>
+            <Route path="/admin/audit" element={<AdminRoute><AdminAudit/></AdminRoute>}/>
 
             <Route
                 path="/history"

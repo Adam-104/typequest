@@ -133,4 +133,8 @@ public class EmailService {
     public void sendEmailChangeEmail(String recipient, String link) {
         deliver(recipient, EmailTemplates.confirmNewEmail(link));
     }
+
+    public void sendAlreadyRegisteredEmail(String recipient, String loginLink) {
+        deliver(recipient, EmailTemplates.alreadyRegistered(loginLink));
+    }
 }
