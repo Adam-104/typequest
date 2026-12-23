@@ -22,6 +22,8 @@ import Register from './pages/Register';
 import WelcomePage from './pages/WelcomePage';
 import NotFoundPage from './pages/NotFoundPage';
 import RotatePrompt from './components/RotatePrompt';
+import Snowfall from './components/Snowfall';
+import WhatsNew from './components/WhatsNew';
 import TitleManager from './components/TitleManager';
 
 // Pages people open less often load when needed, so the first screen is smaller.
@@ -985,6 +987,8 @@ function App() {
         <TitleManager/>
         <QuickJump/>
         <RotatePrompt/>
+        <WhatsNew/>
+        <Snowfall/>
         <Suspense fallback={<div className="page-loading" role="status">Loading…</div>}>
         <Routes>
             <Route
