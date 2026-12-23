@@ -5,7 +5,11 @@ import {targetOf} from '../../utils/games/common';
 import {NINJA_RULES, createNinja, multiplierOf, tickNinja, typeNinja} from '../../utils/games/ninja';
 import ArcadeShell, {Keys} from './ArcadeShell';
 
-const rules = {create: createNinja, tick: tickNinja, type: typeNinja};
+// A touch keyboard is slower than a real one, so on small screens the words
+// are thrown more slowly and fewer at a time.
+const pace = () => (typeof window !== 'undefined' && window.innerWidth <= 700 ? 1.6 : 1.15);
+
+const rules = {create: () => createNinja({pace: pace()}), tick: tickNinja, type: typeNinja};
 
 const config = {
     id: 'ninja-word-strike',

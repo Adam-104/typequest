@@ -529,6 +529,24 @@ Five games, and every one plays differently.
   `arcade.css` and `passage.css` the layouts, `paper-play.css` the paper colours, and `scenes.css` the picture
   of each game (night sky, bamboo grove, tower well, race track).
 
+### 8.6a Phone games (`components/phone/`, `utils/phone/`, `hooks/usePhoneSession.js`)
+
+Four games made for small touch screens. They only show on the Games page when the screen is 700 px wide or less
+(`hooks/useSmallScreen.js`), but their routes work on any device.
+
+| Game | What you do | What it teaches |
+|---|---|---|
+| Key Match (`KEY_MATCH`) | Tap the on-screen key that matches a big letter, 45 s, streak multiplier up to ×5. A wrong tap says which finger presses the key. | Where the keys are |
+| Word Builder (`WORD_BUILDER`) | Tap jumbled letters in order to spell a word from a clue, 60 s. The next letter glows if you are stuck. | Spelling |
+| Finger Trainer (`FINGER_TRAINER`) | Tap the glowing key. Keys are coloured by finger. 20 keys per round, levels: home, top, bottom row, all. | Touch-typing finger positions |
+| Quick Fire (`QUICK_FIRE`) | Type short words on the phone keyboard before each word's bar runs out, 30 s. | Real typing speed |
+
+- Rules and scoring are plain functions in `utils/phone/` (`keyboard.js` finger map and levels, `tally.js` scoring
+  and the backend payload, `words.js` word lists), covered by `phone.test.js`.
+- A correct tap or letter counts as one character, so the saved speed uses the same "characters / 5 per minute"
+  measure and passes the backend plausibility check. The four new values were added to the backend `GameType` enum.
+- The "external keyboard? rotate your phone" prompt is skipped for the three tap-only games.
+
 ### 8.6b Spell Snake (`components/SpellSnake.jsx`, `utils/snakeGame.js`, `context/WakeContext.jsx`)
 
 The waiting game shown while the free server wakes up.
@@ -812,6 +830,10 @@ Released under the [MIT License](LICENSE). You may use, copy and change the code
 notice stays with it.
 
 ## Changelog
+
+**December 2026: phone games**
+- Key Match, Word Builder, Finger Trainer and Quick Fire for phone screens; Ninja is slower on phones; the rule
+  banner, previews and small-screen fixes for the five main games.
 
 **December 2026: five different games**
 - Word Survival (tower), Space Mission (laser shooter with bosses), Ninja Word Strike (arcs, bombs, chain) and

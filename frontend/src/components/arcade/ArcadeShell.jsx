@@ -112,7 +112,7 @@ export default function ArcadeShell({
         : paused ? 'Paused.' : '';
 
     return (
-        <main className={`kc kc--paper kc-page kc--${config.theme}`}>
+        <main className={`kc kc--paper kc-page kc-page--alert kc--${config.theme}`}>
             <header className="kc-topbar">
                 <button
                     type="button"

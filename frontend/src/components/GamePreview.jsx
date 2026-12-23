@@ -9,6 +9,10 @@ export const GAME_WARNINGS = {
     3: 'Type fast or the tower falls.',
     4: 'Type fast or your ship is destroyed.',
     5: 'Type fast, but never type a bomb.',
+    6: 'Tap fast: time runs out in 45 seconds.',
+    7: 'Spell fast: the clock is ticking.',
+    8: 'Go slow and right: accuracy comes first.',
+    9: 'Type fast or the bar runs out.',
 };
 
 const WORDS = {
@@ -77,7 +81,58 @@ function Ninja() {
     );
 }
 
-const SCENES = {1: Speed, 2: Racer, 3: Tower, 4: Space, 5: Ninja};
+const MINI_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+
+function MiniKeys({target, colour}) {
+    return (
+        <div className="gp-kb">
+            {MINI_ROWS.map((row) => (
+                <div className="gp-kbrow" key={row}>
+                    {row.split('').map((key) => (
+                        <i key={key} className={'gp-kbkey' + (key === target ? ' is-target' : '') + (colour ? ' is-colour' : '')} data-k={key}/>
+                    ))}
+                </div>
+            ))}
+        </div>
+    );
+}
+
+function KeyMatchScene() {
+    return (
+        <div className="gp gp-keymatch">
+            <span className="gp-bigkey">f</span>
+            <MiniKeys target="f"/>
+        </div>
+    );
+}
+
+function BuilderScene() {
+    return (
+        <div className="gp gp-builder">
+            <div className="gp-slots"><b>c</b><b>o</b><b/><b/></div>
+            <div className="gp-tiles"><i>e</i><i>d</i></div>
+        </div>
+    );
+}
+
+function FingersScene() {
+    return (
+        <div className="gp gp-fingers">
+            <MiniKeys target="j" colour/>
+        </div>
+    );
+}
+
+function QuickScene() {
+    return (
+        <div className="gp gp-quick">
+            <span className="gp-barwrap"><span className="gp-bar"/></span>
+            <span className="gp-qword"><Keys text="train"/></span>
+        </div>
+    );
+}
+
+const SCENES = {1: Speed, 2: Racer, 3: Tower, 4: Space, 5: Ninja, 6: KeyMatchScene, 7: BuilderScene, 8: FingersScene, 9: QuickScene};
 
 export default function GamePreview({id}) {
     const Scene = SCENES[id];

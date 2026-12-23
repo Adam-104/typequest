@@ -1,3 +1,4 @@
+import useSmallScreen from './hooks/useSmallScreen';
 import GamePreview, {GAME_WARNINGS} from './components/GamePreview';
 import QuickJump from './components/QuickJump';
 import './App.css';
@@ -43,6 +44,10 @@ const TypingRacerGame = lazy(() => import('./components/games/TypingRacerGame'))
 const WordSurvivalGame = lazy(() => import('./components/games/WordSurvivalGame'));
 const SpaceMissionGame = lazy(() => import('./components/games/SpaceMissionGame'));
 const NinjaWordStrikeGame = lazy(() => import('./components/games/NinjaWordStrikeGame'));
+const KeyMatch = lazy(() => import('./components/phone/KeyMatch'));
+const WordBuilder = lazy(() => import('./components/phone/WordBuilder'));
+const FingerTrainer = lazy(() => import('./components/phone/FingerTrainer'));
+const QuickFire = lazy(() => import('./components/phone/QuickFire'));
 const PrivacyPage = lazy(() => import('./pages/LegalPage').then((module) => ({default: module.PrivacyPage})));
 const TermsPage = lazy(() => import('./pages/LegalPage').then((module) => ({default: module.TermsPage})));
 
@@ -98,6 +103,46 @@ const games = [
         color: 'orange',
         difficulty: 'Advanced',
         duration: '4–7 min',
+    },
+    {
+        id: 6,
+        name: 'Key Match',
+        category: 'phone · learn the keys',
+        description: 'A letter appears. Tap the matching key, fast.',
+        color: 'blue',
+        difficulty: 'Beginner',
+        duration: '1 min',
+        phone: true,
+    },
+    {
+        id: 7,
+        name: 'Word Builder',
+        category: 'phone · spelling',
+        description: 'Tap the jumbled letters to spell the word.',
+        color: 'purple',
+        difficulty: 'Beginner',
+        duration: '1–2 min',
+        phone: true,
+    },
+    {
+        id: 8,
+        name: 'Finger Trainer',
+        category: 'phone · technique',
+        description: 'Learn which finger presses which key.',
+        color: 'orange',
+        difficulty: 'Beginner',
+        duration: '2–3 min',
+        phone: true,
+    },
+    {
+        id: 9,
+        name: 'Quick Fire',
+        category: 'phone · typing',
+        description: 'One word at a time, beat the bar.',
+        color: 'red',
+        difficulty: 'Intermediate',
+        duration: '1 min',
+        phone: true,
     },
 ];
 
@@ -452,6 +497,10 @@ function GameCard({ game }) {
         3: '/games/word-survival',
         4: '/games/space-mission',
         5: '/games/ninja-word-strike',
+        6: '/games/key-match',
+        7: '/games/word-builder',
+        8: '/games/finger-trainer',
+        9: '/games/quick-fire',
     };
 
     const available = Boolean(gameRoutes[game.id]);
@@ -507,9 +556,13 @@ function GameCard({ game }) {
 
 
 function GamesGrid() {
+    // The phone games are made for small touch screens.
+    const small = useSmallScreen();
+    const visible = games.filter((game) => small || !game.phone);
+
     return (
         <div className="games-grid">
-            {games.map((game) => (
+            {visible.map((game) => (
                 <GameCard key={game.id} game={game}/>
             ))}
         </div>
@@ -1005,6 +1058,42 @@ function App() {
                 element={
                     <TryRoute>
                         <NinjaWordStrikeGame />
+                    </TryRoute>
+                }
+            />
+
+            <Route
+                path="/games/key-match"
+                element={
+                    <TryRoute>
+                        <KeyMatch />
+                    </TryRoute>
+                }
+            />
+
+            <Route
+                path="/games/word-builder"
+                element={
+                    <TryRoute>
+                        <WordBuilder />
+                    </TryRoute>
+                }
+            />
+
+            <Route
+                path="/games/finger-trainer"
+                element={
+                    <TryRoute>
+                        <FingerTrainer />
+                    </TryRoute>
+                }
+            />
+
+            <Route
+                path="/games/quick-fire"
+                element={
+                    <TryRoute>
+                        <QuickFire />
                     </TryRoute>
                 }
             />

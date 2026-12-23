@@ -298,7 +298,7 @@ export default function RaceTrack({passages}) {
     const mm = (value) => `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(Math.floor(value % 60)).padStart(2, '0')}`;
 
     return (
-        <main className={`kc kc--paper kc-page kc--${config.theme}`}>
+        <main className={`kc kc--paper kc-page kc-page--alert kc--${config.theme}`}>
             <header className="kc-topbar">
                 <button
                     type="button"

@@ -148,6 +148,25 @@ describe('ninja', () => {
         expect(state.items).toHaveLength(0);
     });
 
+    it('a slower pace gives longer flights and fewer words at once', () => {
+        const normal = createNinja();
+        const slow = createNinja({pace: 1.6});
+
+        normal.spawnClock = 99999;
+        slow.spawnClock = 99999;
+        tickNinja(normal, 50);
+        tickNinja(slow, 50);
+
+        expect(slow.items[0].flight).toBeGreaterThan(normal.items[0].flight);
+
+        for (let index = 0; index < 20; index += 1) {
+            slow.spawnClock = 99999;
+            tickNinja(slow, 1);
+        }
+
+        expect(slow.items.length).toBeLessThanOrEqual(4);
+    });
+
     it('ends when the lives run out', () => {
         const state = withItem({flight: 0.01});
 

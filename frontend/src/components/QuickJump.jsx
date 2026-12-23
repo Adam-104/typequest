@@ -23,6 +23,10 @@ const GAMES = [
     {label: 'Word Survival', to: '/games/word-survival'},
     {label: 'Space Mission', to: '/games/space-mission'},
     {label: 'Ninja Word Strike', to: '/games/ninja-word-strike'},
+    {label: 'Key Match', to: '/games/key-match'},
+    {label: 'Word Builder', to: '/games/word-builder'},
+    {label: 'Finger Trainer', to: '/games/finger-trainer'},
+    {label: 'Quick Fire', to: '/games/quick-fire'},
 ];
 
 // Places where keys are for typing or playing: the shortcut stays out of the way.

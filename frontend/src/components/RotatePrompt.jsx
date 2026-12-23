@@ -4,8 +4,9 @@ import {SHOW_ROTATE_EVENT, canRotateForUser, isSmallTouchScreen, rotateToLandsca
 
 const DISMISS_KEY = 'typequest_rotate_dismissed';
 
-// Screens where the player types for real.
-const TYPING_ROUTE = /^\/(practice|learn\/lesson\/[^/]+|games\/[^/]+)\/?$/;
+// Screens where the player types for real. The tap-only phone games are left
+// out: they are made for portrait and a touch screen.
+const TYPING_ROUTE = /^\/(practice|learn\/lesson\/[^/]+|games\/(?!key-match|word-builder|finger-trainer)[^/]+)\/?$/;
 
 function readFlag() {
     try {

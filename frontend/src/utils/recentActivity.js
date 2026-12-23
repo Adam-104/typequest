@@ -5,6 +5,10 @@ export const GAME_ROUTES = {
     WORD_SURVIVAL: '/games/word-survival',
     SPACE_MISSION: '/games/space-mission',
     NINJA_WORD_STRIKE: '/games/ninja-word-strike',
+    KEY_MATCH: '/games/key-match',
+    WORD_BUILDER: '/games/word-builder',
+    FINGER_TRAINER: '/games/finger-trainer',
+    QUICK_FIRE: '/games/quick-fire',
 };
 
 const time = (date) => date.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});

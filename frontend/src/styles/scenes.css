@@ -2,8 +2,18 @@
    shapes so no two look alike. They share the keycap words and the paper
    colours; everything is scoped to its own .sc-* class. */
 
+/* Pages with the rule banner have five rows: bar, banner, status, play area,
+   typing box. The play area takes the spare height. */
+.kc-page.kc-page--alert {
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+}
+
 .kc .kc-field.sc {
-    min-height: 24rem;
+    min-height: 30rem;
+}
+
+.kc .kc-field.sc .kc-overlay {
+    overflow-y: auto;
 }
 
 .kc-pop.is-bad {
@@ -22,8 +32,6 @@
         radial-gradient(1px 1px at 90% 14%, #fff, transparent),
         radial-gradient(1px 1px at 22% 86%, #fff, transparent),
         linear-gradient(180deg, #0c1430, #1a2a5a);
-    --kc-text: #eef1ff;
-    --kc-muted: #aab4e0;
 }
 
 .sp-beams {
@@ -475,4 +483,25 @@
 
 @media (prefers-reduced-motion: reduce) {
     .kc-alert[data-danger='true'] { animation: none; }
+}
+
+/* Cards on top of a dark scene keep the normal paper colours. */
+.kc .kc-field.sc .kc-card { color: var(--ink); }
+.kc .kc-field.sc .kc-card .kc-card-lead,
+.kc .kc-field.sc .kc-card .kc-rules li { color: var(--ink-soft, var(--ink)); }
+
+/* Phones: keep the race track on screen above the keyboard. */
+@media (max-width: 640px) {
+    .sc-race .rt-track {
+        position: sticky;
+        top: 0;
+        z-index: 3;
+        gap: 0.2rem;
+        padding: 0.4rem 0;
+        background: var(--sheet);
+        box-shadow: 0 0.4rem 0.6rem -0.4rem rgba(var(--ink-rgb), 0.35);
+    }
+
+    .sc-race .rt-road { height: 1.7rem; }
+    .sc-race .rt-car-wrap { width: 2rem; }
 }

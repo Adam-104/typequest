@@ -23,8 +23,11 @@ export const NINJA_WORDS = [
 
 export const BOMB_WORDS = ['bomb', 'fuse', 'boom', 'blast', 'spark'];
 
-export function createNinja() {
+// `pace` slows the whole game down (1 = normal). Small screens use a larger
+// value because the player types on a touch keyboard.
+export function createNinja({pace = 1} = {}) {
     return {
+        pace,
         items: [],
         slashes: [],
         pops: [],
@@ -67,7 +70,7 @@ function launch(state, random = Math.random) {
         text,
         bomb,
         born: state.elapsed,
-        flight: randomBetween(2.3, 3.0) - Math.min(0.6, state.elapsed / 100000),
+        flight: (randomBetween(2.3, 3.0) - Math.min(0.6, state.elapsed / 100000)) * state.pace,
         rise: randomBetween(62, 84),
         x0: randomBetween(24, 76),
         vx: randomBetween(-8, 8),
@@ -78,6 +81,9 @@ function launch(state, random = Math.random) {
     Object.assign(item, itemPosition(item, state.elapsed));
     state.items.push(item);
 }
+
+// Fewer words at once when the game is slowed down for a small screen.
+const maxOnScreen = (state) => (state.pace >= 1.3 ? 4 : NINJA_RULES.maxOnScreen);
 
 export function tickNinja(state, dt) {
     if (state.finished) return;
@@ -110,11 +116,12 @@ export function tickNinja(state, dt) {
 
     const progress = clamp(state.elapsed / (NINJA_RULES.duration * 1000), 0, 1);
 
-    if (state.spawnClock >= lerp(1500, 850, progress) && state.items.length < NINJA_RULES.maxOnScreen) {
+    if (state.spawnClock >= lerp(1500, 850, progress) * state.pace
+        && state.items.length < maxOnScreen(state)) {
         launch(state);
 
         // Later in the run, sometimes throw a pair.
-        if (progress > 0.4 && state.items.length < NINJA_RULES.maxOnScreen - 1 && Math.random() < 0.35) {
+        if (state.pace < 1.3 && progress > 0.4 && state.items.length < maxOnScreen(state) - 1 && Math.random() < 0.35) {
             launch(state);
         }
 

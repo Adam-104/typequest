@@ -8,6 +8,12 @@ public enum GameType {
     SPACE_MISSION,
     NINJA_WORD_STRIKE,
 
+    // Phone games: played by tapping or short typing rounds.
+    KEY_MATCH,
+    WORD_BUILDER,
+    FINGER_TRAINER,
+    QUICK_FIRE,
+
     // Legacy values kept so existing rows and older clients keep working.
     WORD_RAIN,
     ZOMBIE_TYPING_DEFENSE

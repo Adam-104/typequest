@@ -45,6 +45,10 @@ export const GAME_LABELS = {
     WORD_SURVIVAL: 'Word Survival',
     SPACE_MISSION: 'Space Mission',
     NINJA_WORD_STRIKE: 'Ninja Word Strike',
+    KEY_MATCH: 'Key Match',
+    WORD_BUILDER: 'Word Builder',
+    FINGER_TRAINER: 'Finger Trainer',
+    QUICK_FIRE: 'Quick Fire',
     WORD_RAIN: 'Word Rain',
     ZOMBIE_TYPING_DEFENSE: 'Zombie Defense',
 };
