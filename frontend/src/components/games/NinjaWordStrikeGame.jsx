@@ -1,6 +1,5 @@
-import WordArena from '../arcade/WordArena';
-import {ninjaConfig} from '../arcade/arcadeConfigs';
+import NinjaStrike from '../arcade/NinjaStrike';
 
 export default function NinjaWordStrikeGame() {
-    return <WordArena config={ninjaConfig}/>;
+    return <NinjaStrike/>;
 }

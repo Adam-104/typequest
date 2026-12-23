@@ -1,0 +1,109 @@
+/* Mini previews on the game cards. Sizes use em so the picture scales with
+   the card; everything is clipped by the card's art area. */
+
+.gp {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    font-size: 11px;
+    pointer-events: none;
+}
+
+.gp-key {
+    display: inline-grid;
+    width: 1.9em;
+    height: 1.9em;
+    place-items: center;
+    border: 1.5px solid #201b15;
+    border-radius: 50%;
+    background: #fdf8ec;
+    box-shadow: 0 2px 0 #201b15;
+    color: #201b15;
+    font-family: var(--font-type, monospace);
+    font-size: 0.95em;
+    font-style: normal;
+    font-weight: 700;
+}
+
+/* ---- Typing Speed: lines of text with a cursor, and a clock. */
+.gp-speed { display: grid; align-content: center; gap: 0.7em; padding: 0 1.6em; }
+.gp-line { margin: 0; overflow: hidden; white-space: nowrap; font-family: var(--font-type, monospace); font-size: 1.25em; }
+.gp-line span {
+    display: inline-block;
+    overflow: hidden;
+    border-right: 2px solid var(--ribbon, #b3321f);
+    animation: gp-type 3.6s steps(24, end) infinite;
+}
+.gp-line:nth-child(2) span { animation-delay: 1.2s; width: 0; animation-fill-mode: backwards; }
+.gp-clock { position: absolute; top: 0.7em; right: 0.9em; padding: 0.1em 0.5em; border-radius: 999px; background: #201b15; color: #fdf8ec; font-family: var(--font-type, monospace); font-size: 1em; }
+@keyframes gp-type { 0% { width: 0; } 70%, 100% { width: 100%; } }
+
+/* ---- Typing Racer: four lanes, cars racing to the flag. */
+.gp-racer { display: grid; align-content: center; gap: 0.35em; padding: 1.8em 0.8em 1.4em; background: transparent; }
+.gp-lane { position: relative; height: 1.5em; border-radius: 0.3em; background: #4b4f58; }
+.gp-car { position: absolute; top: 0.2em; left: 0; width: 2.4em; height: 1.1em; border-radius: 0.5em; background: var(--c); animation: gp-race var(--t) ease-in-out infinite alternate; }
+.gp-car::after { content: ''; position: absolute; top: 0.2em; right: 0.5em; width: 0.7em; height: 0.7em; border-radius: 0.2em; background: rgba(255, 255, 255, 0.7); }
+.gp-car-a { --c: #b3321f; --t: 2.4s; }
+.gp-car-b { --c: #3b6a49; --t: 3.4s; }
+.gp-car-c { --c: #254a77; --t: 2.9s; }
+.gp-car-d { --c: #a96d12; --t: 3.9s; }
+.gp-flag { position: absolute; top: 1.8em; right: 0.8em; bottom: 1.4em; width: 0.9em; background: repeating-conic-gradient(#fff 0 25%, #14120f 0 50%) 0 0 / 0.45em 0.45em; }
+@keyframes gp-race { from { left: 0; } to { left: calc(100% - 3.6em); } }
+
+/* ---- Word Survival: blocks dropping onto a stack. */
+.gp-tower { display: grid; place-items: end center; padding-top: 1.6em; }
+.gp-well { display: flex; flex-direction: column-reverse; gap: 0.3em; width: 62%; height: 100%; justify-content: flex-start; padding: 0 0.4em 0.5em; border: 2px solid #201b15; border-bottom-width: 5px; border-top: 0; background: rgba(255, 255, 255, 0.4); }
+.gp-block { display: flex; justify-content: center; gap: 0.15em; padding: 0.2em 0.3em; border: 1.5px solid #201b15; border-radius: 0.3em; background: #fdf8ec; animation: gp-land 3.6s ease-out infinite; }
+.gp-block:nth-child(2) { animation-delay: 0.9s; }
+.gp-block:nth-child(3) { animation-delay: 1.8s; }
+.gp-block .gp-key { width: 1.5em; height: 1.5em; font-size: 0.85em; }
+@keyframes gp-land { 0%, 8% { transform: translateY(-4em); opacity: 0; } 25%, 100% { transform: translateY(0); opacity: 1; } }
+
+/* ---- Space Mission: enemies coming down, laser from the ship. */
+.gp-space { background: linear-gradient(180deg, #0c1430, #1a2a5a); }
+.gp-space::before { content: ''; position: absolute; inset: 0; background: radial-gradient(1.5px 1.5px at 20% 30%, #fff, transparent), radial-gradient(1.5px 1.5px at 75% 20%, #fff, transparent), radial-gradient(1px 1px at 55% 60%, #fff, transparent), radial-gradient(1px 1px at 88% 70%, #fff, transparent); }
+.gp-enemy { position: absolute; display: flex; gap: 0.15em; transform: translateX(-50%); animation: gp-fall 4s linear infinite; }
+.gp-enemy .gp-key { width: 1.5em; height: 1.5em; font-size: 0.85em; }
+.gp-enemy-a { left: 30%; }
+.gp-enemy-b { left: 70%; animation-delay: 2s; }
+@keyframes gp-fall { from { top: -2em; } to { top: 80%; } }
+.gp-ship { position: absolute; bottom: 0.5em; left: 50%; width: 1.6em; height: 2.2em; transform: translateX(-50%); background: #dfe5ff; clip-path: polygon(50% 0, 100% 100%, 50% 80%, 0 100%); }
+.gp-beam { position: absolute; bottom: 2.6em; left: 50%; width: 3px; height: 55%; background: #ff6f7d; transform-origin: bottom; transform: rotate(-24deg); animation: gp-zap 4s linear infinite; }
+@keyframes gp-zap { 0%, 55% { opacity: 0; } 60%, 70% { opacity: 1; } 75%, 100% { opacity: 0; } }
+
+/* ---- Ninja Word Strike: items arcing through the air, a slash. */
+.gp-ninja { background: repeating-linear-gradient(90deg, transparent 0 22%, rgba(59, 106, 73, 0.22) 22% 23.5%, transparent 23.5% 46%); }
+.gp-fruit { position: absolute; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 0.2em; animation: gp-arc 3.2s ease-in-out infinite; }
+.gp-fruit .gp-key { width: 1.35em; height: 1.35em; font-size: 0.8em; display: inline-grid; }
+.gp-fruit-a { left: 22%; }
+.gp-fruit-b { left: 58%; animation-delay: 1.6s; }
+.gp-word { display: flex; gap: 0.1em; }
+.game-art.cyan .game-category { color: #cfd8ff; }
+.gp-orb { width: 2.6em; height: 2.6em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffd37a, #e0701e 60%, #a8420f); }
+.is-bomb .gp-orb { background: radial-gradient(circle at 35% 30%, #5b5148, #1d1914 65%); }
+@keyframes gp-arc { 0% { transform: translateY(2em); opacity: 0; } 12% { opacity: 1; } 50% { transform: translateY(-5.5em); } 100% { transform: translateY(2em); opacity: 1; } }
+.gp-slash { position: absolute; top: 40%; left: 14%; width: 40%; height: 3px; border-radius: 2px; background: linear-gradient(90deg, transparent, #fff, transparent); box-shadow: 0 0 6px rgba(32, 27, 21, 0.5); transform: rotate(-24deg); animation: gp-cut 3.2s linear infinite; }
+@keyframes gp-cut { 0%, 40% { opacity: 0; } 46%, 54% { opacity: 1; } 60%, 100% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+    .gp *, .gp *::before, .gp *::after { animation: none !important; }
+    .gp-line span { width: 100% !important; }
+    .gp-block { transform: none; opacity: 1; }
+    .gp-car { left: 40%; }
+    .gp-enemy-a { top: 18%; }
+    .gp-enemy-b { top: 45%; }
+    .gp-fruit { transform: translateY(-3em); opacity: 1; }
+}
+
+/* Warning line on the card. */
+.game-warning {
+    margin: 10px 0 0;
+    padding: 6px 10px;
+    border-left: 3px solid var(--ribbon);
+    border-radius: 0 6px 6px 0;
+    background: rgba(179, 50, 31, 0.08);
+    color: var(--ribbon);
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.35;
+}

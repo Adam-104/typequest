@@ -501,29 +501,33 @@ blank page, and is reported), `AdminShell` + `AdminTabs`.
 `components/games/*` are tiny wrappers that give each game its configuration; `components/arcade/` holds the
 real game screens (next section).
 
-### 8.6 Games (`components/arcade/`, `hooks/useWordArena.js`)
+### 8.6 Games (`components/arcade/`, `utils/games/`, `hooks/useArcadeSession.js`)
 
-Five games, two engines, one look.
+Five games, and every one plays differently.
 
-- **Word games** (Word Survival, Space Mission, Ninja Word Strike) use `WordArena.jsx` and the engine in
-  `hooks/useWordArena.js`. `arcadeConfigs.js` holds each game's numbers: duration, speed range, spawn rate, how
-  many words at once, lives or fuel, whether there is a combo multiplier. Change difficulty there.
-  - The engine ticks every 50 ms. Words spawn in the lane with the most free space and each on-screen word has a
-    different first letter, so the letters typed so far always point at exactly one word. Words move along the
-    chosen axis (down for Survival and Space, right for Ninja).
-  - Typing is matched on every keystroke; finishing a word clears it, scores points (with a chain multiplier up
-    to ×5 in Ninja), recovers fuel in Space, and shows a floating "+points". A word reaching the edge costs a life
-    or fuel and flashes the field. The game pauses on Esc and when the browser tab loses focus.
-  - `useTypingStats` counts keystrokes so the finished game reports WPM and accuracy in the same shape as the
-    tests. `useGameSubmission` sends the result and tracks *saving → saved / error / guest*.
-  - Best scores are kept in `localStorage` per game.
-- **Passage games** (Typing Speed, Typing Racer) use `PassageArena.jsx` with `passageConfigs.js`. The text
-  comes from the admin-managed list (`GET /passages`) or the built-ins in `data/passages.js`
-  (`components/games/usePassages.js`). Typing Speed is timed (30/60/120 s). Typing Racer races a steady rival
-  along a rail with a 3-2-1 countdown; mistakes stay in the text until fixed.
-- **Look**: every game is `kc kc--paper kc--<theme>`. `styles/keycap.css` defines the keycap design language
-  (round typewriter keys, buttons that sink when pressed), `arcade.css` and `passage.css` the layouts, and
-  `paper-play.css` the paper colours and each game's accent and sheet (ruled paper, graph paper, ink-stamp sun).
+| Game | What you do | Component | Rules (pure, unit-tested) |
+|---|---|---|---|
+| Typing Speed | Timed test on a passage (30/60/120 s) | `PassageArena.jsx` | n/a |
+| Typing Racer | Race 3 rival cars (Comet steady, Bolt quick, Turbo fast) on a 4-lane track. 20 clean letters in a row fire **nitro**, which slows the rivals for 3 s. You finish 1st to 4th. | `RaceTrack.jsx` | `utils/games/race.js` |
+| Word Survival | **Tower**: words land as blocks on a stack. Type a block's word to remove it. The tower falls at 8 blocks; every 20 s a rush drops two. Hold 3 minutes to win. | `WordTower.jsx` | `utils/games/tower.js` |
+| Space Mission | **Shooter**: enemies come down five lanes toward your ship, typing a name fires the laser. Every 8 kills a boss with a long name arrives; beat 3 bosses to win. Hull is the health bar. | `SpaceMission.jsx` | `utils/games/space.js` |
+| Ninja Word Strike | **Slice and chain**: words are thrown up and fall in arcs. Slice them for a ×5 chain multiplier, but never type a **bomb** word. A fallen word costs a life. | `NinjaStrike.jsx` | `utils/games/ninja.js` |
+
+- The three word games share only the plumbing: `hooks/useArcadeSession.js` (loop, pause, typing stats, best
+  score, saving the result) and `ArcadeShell.jsx` (top bar, status row, start/pause/result cards, typing box).
+  The rules of each game live in `utils/games/*.js` as plain functions (`create`, `tick`, `type`), so they are
+  tested without a browser (`games.test.js`). Each scene has its own picture and shapes in `styles/scenes.css`.
+- Typing is matched on every keystroke and every on-screen word has a different first letter, so the letters
+  typed so far point at exactly one target. The game pauses on Esc and when the browser tab loses focus.
+- `useTypingStats` counts keystrokes so a finished game reports WPM and accuracy in the same shape as the tests.
+  `useGameSubmission` sends the result and tracks *saving, saved, error, guest*. Game types sent to the backend
+  did not change, so history, achievements and the leaderboard keep working.
+- Best scores are kept in `localStorage` per game.
+- The passage text for Typing Speed and Typing Racer comes from the admin-managed list (`GET /passages`) or the
+  built-ins in `data/passages.js` (`components/games/usePassages.js`).
+- **Look**: every game is `kc kc--paper kc--<theme>`. `styles/keycap.css` defines the keycap design language,
+  `arcade.css` and `passage.css` the layouts, `paper-play.css` the paper colours, and `scenes.css` the picture
+  of each game (night sky, bamboo grove, tower well, race track).
 
 ### 8.6b Spell Snake (`components/SpellSnake.jsx`, `utils/snakeGame.js`, `context/WakeContext.jsx`)
 
@@ -808,6 +812,11 @@ Released under the [MIT License](LICENSE). You may use, copy and change the code
 notice stays with it.
 
 ## Changelog
+
+**December 2026: five different games**
+- Word Survival (tower), Space Mission (laser shooter with bosses), Ninja Word Strike (arcs, bombs, chain) and
+  Typing Racer (4-car track with nitro) now each have their own mechanics and scene. The shared word engine was
+  replaced by per-game rules in `utils/games/` plus a small shared session hook.
 
 **December 2026: backend hardening**
 - Sign-up and email change no longer reveal whether an address is registered; the owner is emailed instead.

@@ -1,6 +1,5 @@
-import WordArena from '../arcade/WordArena';
-import {spaceConfig} from '../arcade/arcadeConfigs';
+import SpaceMission from '../arcade/SpaceMission';
 
 export default function SpaceMissionGame() {
-    return <WordArena config={spaceConfig}/>;
+    return <SpaceMission/>;
 }

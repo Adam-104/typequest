@@ -1,6 +1,5 @@
-import WordArena from '../arcade/WordArena';
-import {survivalConfig} from '../arcade/arcadeConfigs';
+import WordTower from '../arcade/WordTower';
 
 export default function WordSurvivalGame() {
-    return <WordArena config={survivalConfig}/>;
+    return <WordTower/>;
 }

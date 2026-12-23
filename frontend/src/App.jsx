@@ -1,3 +1,4 @@
+import GamePreview, {GAME_WARNINGS} from './components/GamePreview';
 import QuickJump from './components/QuickJump';
 import './App.css';
 import './styles/mobile-nav.css';
@@ -466,9 +467,7 @@ function GameCard({ game }) {
             <div className={`game-art ${game.color}`}>
                 <span className="game-category">{game.category}</span>
 
-                <span className="game-art-icon" aria-hidden="true">
-                    {game.glyph}
-                </span>
+                <GamePreview id={game.id}/>
 
                 <span className="art-decoration" aria-hidden="true">
                     ✦
@@ -484,6 +483,8 @@ function GameCard({ game }) {
                 </div>
 
                 <p>{game.description}</p>
+
+                <p className="game-warning">{GAME_WARNINGS[game.id]}</p>
 
                 <div className="game-footer">
                     <span>{game.difficulty}</span>
