@@ -68,7 +68,7 @@ progress, earn XP and join the leaderboard.
 
 **For visitors (no account)**
 - A welcome page with a one-line typing taste and a "Try these first" grid.
-- All five games, free Practice, and the first level of lessons. Results are not saved; a banner invites the
+- All five laptop games (nine on a phone, see below), free Practice, and the first level of lessons. Results are not saved; a banner invites the
   visitor to register.
 
 **For players**
@@ -76,12 +76,12 @@ progress, earn XP and join the leaderboard.
   words and sentences, speed and accuracy, real-world typing). Each lesson has an exercise with 1–3 stars and
   an on-screen keyboard that shows the finger for each key.
 - **Practice**: drills built from the keys you choose, or from the keys you personally miss most.
-- **Games**: Typing Speed, Typing Racer, Word Survival, Space Mission, Ninja Word Strike.
+- **Games**: five different games on a laptop (Typing Speed, Typing Racer, Word Survival, Space Mission, Ninja Word Strike) plus four tap-friendly **phone games** shown only on screens up to 700 px wide (Key Match, Word Builder, Finger Trainer, Quick Fire). Every game card has a small animated preview and a one-line warning (for example "Type fast or the rival wins"); inside a game a rule banner turns red and pulses when you are in danger.
 - **Progress**: XP, levels, rank titles, history with a speed/accuracy chart of your last 20 games, five achievements, a top-100 leaderboard.
 - **Settings**: Light / Dark / System theme, sound and volume, change password, change email (confirmed by
   email), resend confirmation, delete account.
 - **Polish**: each page sets its own browser tab title, unknown addresses show a friendly 404 page, shared links show a preview card (Open Graph/Twitter tags and `public/og-image.png`), and Register/Reset show a live password hint (length, bytes, strength meter).
-- **Rotate prompt**: on a phone or small tablet held upright, a dismissible card (`RotatePrompt`) suggests landscape before typing in lessons, Practice and games. It never blocks ("Stay in portrait"), hides itself when the phone's own keyboard opens or a hardware key is pressed, and a **↻ Rotate** button (`RotateButton`) sits in the top bar of every lesson, Practice and game screen ("Rotate for me" uses fullscreen + orientation lock where the browser allows it, otherwise it re-opens the card; "↩ Exit landscape" brings you back), and landscape phones get a compact layout (`paper-play.css`). On phones the paper's red margin line moves to the edge (`--paper-margin`) so text never touches it.
+- **Rotate prompt**: on a phone or small tablet held upright, a dismissible card (`RotatePrompt`) suggests landscape before typing in lessons, Practice and games. It is skipped on the tap-only phone games and never blocks ("Stay in portrait"), hides itself when the phone's own keyboard opens or a hardware key is pressed, and a **↻ Rotate** button (`RotateButton`) sits in the top bar of every lesson, Practice and game screen ("Rotate for me" uses fullscreen + orientation lock where the browser allows it, otherwise it re-opens the card; "↩ Exit landscape" brings you back), and landscape phones get a compact layout (`paper-play.css`). On phones the paper's red margin line moves to the edge (`--paper-margin`) so text never touches it.
 - **Spell Snake (waiting game)**: when the free server is asleep, the loading screen, the login form and the
   register form show a small snake game instead of a bare spinner. Steer with **W A S D** or the arrow keys
   (swipe on a phone) and eat the letters in order to spell the word; walls wrap around, and a wrong (red) letter
@@ -242,13 +242,14 @@ DTO classes in `dto/` define the JSON in and out, with validation annotations.
 | `User` | `users` | Account: username (unique ignoring case), email (unique), BCrypt `password`, `totalXp`, `level`, `role`, `disabled`, `leaderboardBanned`, `emailVerified`, `failedLoginAttempts`, `lockedUntil`, `createdAt`. |
 | `Role` | – | `ROLE_USER`, `ROLE_ADMIN`. |
 | `GameResult` | `game_results` | One finished game: wpm, accuracy, correct/incorrect characters, duration, score, `gameType`, `difficulty`, `playedAt`, the user. |
-| `GameType` | – | `TYPING_SPEED_CHALLENGE`, `TYPING_RACE`, `WORD_SURVIVAL`, `SPACE_MISSION`, `NINJA_WORD_STRIKE` (plus an old `WORD_RAIN`). Stored as text so new games need no migration. |
+| `GameType` | – | `TYPING_SPEED_CHALLENGE`, `TYPING_RACE`, `WORD_SURVIVAL`, `SPACE_MISSION`, `NINJA_WORD_STRIKE` `KEY_MATCH`, `WORD_BUILDER`, `FINGER_TRAINER`, `QUICK_FIRE` (the phone games), plus an old `WORD_RAIN`. Stored as text so new games need no migration. |
 | `LessonProgress` | `lesson_progress` | One row per user and lesson: `completed`, best WPM, best accuracy, timestamps. |
 | `Achievement` / `UserAchievement` | `achievements`, `user_achievements` | Definitions (`code`, name, description, icon, `xpReward`) and who unlocked what, when. |
 | `RefreshToken` | `refresh_tokens` | SHA-256 hash of a refresh token, expiry, `revoked`. The raw token is never stored. |
 | `PasswordResetToken` | `password_reset_tokens` | Hash of a reset token, expiry, `used`. |
 | `EmailToken` | `email_tokens` | Hash of a confirm/change token, `purpose` (`VERIFY` or `CHANGE`), `newEmail`, expiry, `used`. |
 | `Passage` | `passages` | Texts for Typing Speed and Typing Racer: `category` (`SPEED`/`RACE`), `text`, `active`. Managed by admins. |
+| `AuditLog` | `admin_audit_log` | One line per admin change (who, what, target, short details, time). Written by `AuditService`, read by `GET /admin/audit-log`; created by `V4__admin_audit_log.sql`. |
 | `LessonLevel` / `Lesson` | `lesson_levels`, `lessons` | The course: 8 levels and 26 lessons (title, duration, description, exercise heading, instruction, tip, sample text, practice words one per line). Created and seeded by `V2__lessons.sql`; admins edit the text, never the ids. |
 
 ### 5.3 Repositories (`repository/`)
@@ -279,6 +280,7 @@ misreads as a table name (see Troubleshooting). The native form locks the same r
 | `GameService` | Validates, scores and saves a finished game, then awards XP and achievements (see section 9.3). Also returns history. |
 | `LessonProgressService` | Reads and saves lesson progress. Keeps the **best** WPM and best accuracy and never un-completes a lesson. Validates the lesson id and ranges. |
 | `AdminService` | Everything the admin area needs: statistics, user search/update/unlock/XP reset, game list/delete, achievement edit, passage create/update/delete/bulk import (duplicates skipped). Prevents an admin from disabling or demoting themselves; disabling a user revokes their refresh tokens. |
+| `AuditService` | Records admin actions (user edits, unlocks, XP resets, deleted games, achievement and passage changes, lesson edits). It is called from the admin controllers and swallows its own errors, so a logging problem never blocks an admin action. |
 | `RateLimitService` | In-memory counter per key in a 15-minute window, cleaned up every minute by `@Scheduled`. Used by the interceptor and by game submission. |
 | `TokenHashing` | Random single-use tokens and SHA-256 hashing for email links. |
 
@@ -398,7 +400,7 @@ erDiagram
   without running V1 (`spring.flyway.baseline-on-migrate`), so no data is touched. Flyway records what ran in the
   table `flyway_schema_history`. `V2__lessons.sql` creates `lesson_levels` and `lessons` and seeds the 8 levels and
   26 lessons; on the live database it runs automatically at the next start.
-- To change the schema, **never edit V1**. Add `V2__short_description.sql`, `V3__...` next to it, commit it,
+- To change the schema, **never edit V1**. Add the next number (the latest is `V4__admin_audit_log.sql`), for example `V5__short_description.sql`, next to it, commit it,
   and the next start applies it once. Hibernate runs with `JPA_DDL_AUTO=validate`: it refuses to start if the
   tables and the Java classes disagree, which catches mistakes before users do.
 - `game_results.game_type` used to be a MySQL `ENUM`. If you have an old database, run once:
@@ -447,7 +449,8 @@ wrong theme).
 | `/` | everyone | Dashboard for players, **WelcomePage** for visitors (`HomeRoute`) |
 | `/login`, `/register` | visitors only (`GuestRoute`) | `Login`, `Register` |
 | `/reset-password`, `/verify-email`, `/privacy`, `/terms` | everyone | `ResetPassword`, `VerifyEmailPage`, `LegalPage` |
-| `/games/typing-speed`, `/games/typing-racer`, `/games/word-survival`, `/games/space-mission`, `/games/ninja-word-strike` | everyone (`TryRoute`) | the five games |
+| `/games/typing-speed`, `/games/typing-racer`, `/games/word-survival`, `/games/space-mission`, `/games/ninja-word-strike` | everyone (`TryRoute`) | the five laptop games |
+| `/games/key-match`, `/games/word-builder`, `/games/finger-trainer`, `/games/quick-fire` | everyone (`TryRoute`) | the four phone games (listed on the Games page only on small screens) |
 | `/practice` | everyone (`TryRoute`) | `PracticePage` |
 | `/learn/lesson/:id` | everyone for level 1 (`1-*`), players for the rest | `LessonPage` |
 | `/games`, `/learn`, `/history`, `/leaderboard`, `/achievements`, `/settings` | players (`MemberLayout`; visitors are sent home) | list pages inside the sidebar layout |
@@ -523,6 +526,8 @@ Five games, and every one plays differently.
   `useGameSubmission` sends the result and tracks *saving, saved, error, guest*. Game types sent to the backend
   did not change, so history, achievements and the leaderboard keep working.
 - Best scores are kept in `localStorage` per game.
+- **Previews and warnings**: `components/GamePreview.jsx` draws a small animated CSS preview on each game card (`styles/game-preview.css`) and shows a one-line warning from the `GAME_WARNINGS` map. In the game, the rule banner (`kc-alert`) turns red and pulses when you are close to losing (grid class `kc-page--alert`).
+- **Small screens**: Ninja Word Strike runs slower (the `pace` option in `utils/games/ninja.js`), words are kept inside the screen edges, and the race track stays in view above the phone keyboard.
 - The passage text for Typing Speed and Typing Racer comes from the admin-managed list (`GET /passages`) or the
   built-ins in `data/passages.js` (`components/games/usePassages.js`).
 - **Look**: every game is `kc kc--paper kc--<theme>`. `styles/keycap.css` defines the keycap design language,
@@ -636,12 +641,14 @@ until the first click or key press, so the engine unlocks itself then.
 - `utils/pageTitle.js` – route to tab title map used by `TitleManager`.
 - `utils/progression.js` – level maths, rank titles, week activity and history summaries.
 - `hooks/useAsync.js` – small loading/error/data helper for list pages.
+- `hooks/useSmallScreen.js` – true when the screen is 700 px wide or less (decides whether phone games are listed).
+- `utils/auditLabels.js` – readable names for admin audit actions, used by the admin **Activity** page (`pages/admin/AdminAudit.jsx`, route `/admin/audit`).
 
 ### 8.11 Styles (`styles/` and top-level CSS)
 
 `index.css` (tokens, themes, grain) · `App.css` (app shell, sidebar, dashboard) · `mobile-nav.css` (phone tab bar and Menu sheet) · `Auth.css` · `Pages.css`
 (history, leaderboard, reward banner) · `admin.css` · `settings.css` · `welcome.css` · `dialog.css` ·
-`keycap.css`, `arcade.css`, `passage.css`, `paper-play.css`, `practice.css`, `learn.css`, `keyboard.css` (games,
+`keycap.css`, `arcade.css`, `scenes.css`, `game-preview.css`, `phone-games.css`, `passage.css`, `paper-play.css`, `practice.css`, `learn.css`, `keyboard.css` (games,
 practice, lessons). Fonts: Fraunces (headings), Bricolage Grotesque (interface), Courier Prime (typewriter text).
 
 ---
@@ -670,6 +677,8 @@ sequenceDiagram
 
 Registering never blocks on email: if the mail server is down, the player can resend from Settings.
 
+If the address is already registered, the answer is the same neutral "check your email" message, and the real owner gets an "already registered" email instead, so nobody can use the form to find out who has an account.
+
 ### 9.2 Forgot password
 
 `POST /auth/forgot-password` always gives the same answer. If the account exists, older reset links are
@@ -693,6 +702,7 @@ revokes **all** refresh tokens and clears any lockout.
 
 Settings → `POST /account/change-email` (current password required) → a link goes to the **new** address →
 `POST /auth/verify-email` swaps the address. Until then the old address keeps working.
+If the new address belongs to someone else, the answer is the same and that owner is notified by email.
 
 ### 9.5 Admin disabling a user
 
@@ -752,12 +762,13 @@ refused afterwards, and their existing access token stops working when it expire
 | Account / admin | `AccountServiceTest`, `AdminServiceTest`, `CurriculumServiceTest` (course grouping, lesson edit rules), `PasswordPolicyTest` |
 | Email templates | `EmailTemplatesTest` (button, expiry text, escaping of links, plain-text version) |
 | Rate limiting | `RateLimitServiceTest`, `RateLimitInterceptorTest`, `ClientIpResolverTest`, `RateLimitIntegrationTest` |
+| Admin audit / sign-up | `AuditServiceTest`; neutral sign-up answer and "already registered" notice in `AuthServiceRegisterTest` and `EmailVerificationServiceTest` |
 | Games / security headers | `GameServiceTest` (daily XP cap), `SecurityHeadersIntegrationTest` (API response headers) |
 | Errors / app | `GlobalExceptionHandlerTest`, `TypequestApplicationTests` (context starts) |
 
 `.github/workflows/ci.yml` runs on every push and pull request: starts MySQL 8.4, runs `./mvnw -B verify` on
 Java 25, then, for the frontend, `npm ci`, `npm run lint`, `npm test` (Vitest unit tests in `src/**/*.test.js`: Spell Snake rules, lesson drafts,
-streaks, time formatting), `npm run build`, `node scripts/check-csp.mjs` (the
+streaks, time formatting, the rules of the five games, phone-game logic, audit labels; 60 tests), `npm run build`, `node scripts/check-csp.mjs` (the
 Content-Security-Policy still allows the inline theme script) and `npm audit --audit-level=high`; finally it checks
 that both Docker images still build. If the audit step fails, run `npm audit fix` inside `frontend/`, commit the
 updated `package-lock.json`, and push.
@@ -882,5 +893,6 @@ notice stays with it.
 - After moving the API to Render's Singapore region (next to the Bangalore database): health check about 0.15 s, `/api/lessons` about 0.4 s, leaderboard about 0.16 s, other signed-in reads about 0.3 to 0.4 s, and 20 to 30 requests/sec with ten users at once, with no failures. A read that runs inside a `@Transactional(readOnly = true)` method costs about 0.16 s more than a single query without one (extra begin/commit round trips to the database), which the MySQL driver options below reduce. Adding `useLocalTransactionState=true` (it stops the driver sending a separate `COMMIT` after every read) cut those reads by about 70 to 95 ms each: lesson-progress count 320 to 237 ms, `/api/users/me` 403 to 309 ms, achievements 319 to 233 ms, history 310 to 240 ms, lessons 401 to 319 ms, leaderboard 160 to 113 ms.
 - The login rate limit works as designed: a third login within a short time from the same address returns 429.
 - Optional `DB_URL` options that cut the number of statements the MySQL driver sends per request (add to the end of `DB_URL` on Render; measured on Aiven, re-check on TiDB): `cacheServerConfiguration=true&elideSetAutoCommits=true&useLocalSessionState=true&alwaysSendSetIsolation=false&readOnlyPropagatesToServer=false&useLocalTransactionState=true`.
+- `V4__admin_audit_log.sql` creates `admin_audit_log` (the admin activity history) with an index on the time.
 - `V3__performance_indexes.sql` adds indexes for the leaderboard (`users`), the per-player history and chart, and the admin games list (`game_results`).
 - The biggest delay is the free Render plan sleeping after about 15 minutes idle; an UptimeRobot ping on `/actuator/health` keeps it awake.
