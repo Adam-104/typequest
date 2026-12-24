@@ -11,13 +11,14 @@ import {
 import {authService} from '../services/authService';
 import {apiRequest} from '../services/api';
 import {tokenStore} from '../utils/tokenStore';
+import {waitForServer} from '../utils/wakeServer';
 
 const AuthContext = createContext(null);
 
 // After a failed refresh we only sign the user out when the server REJECTED the token.
 // A sleeping or unreachable server (Render's free plan sleeps) must not sign anyone out.
 const TOKEN_REJECTED = new Set([400, 401, 403]);
-const RESTORE_RETRY_DELAYS_MS = [2000, 5000, 10000, 20000];
+const RESTORE_RETRY_DELAYS_MS = [2000, 4000, 8000, 15000, 20000, 30000];
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // The access token carries the user's roles. This is only used to decide what
@@ -131,9 +132,16 @@ export function AuthProvider({children}) {
 
         const operationVersion = sessionVersionRef.current;
 
-        const refreshOperation = (async () => {
+        // The refresh token is single use. Two tabs must not spend the same one, so only one
+        // tab refreshes at a time and each reads the newest token once it holds the lock.
+        const withLock = (task) => (navigator.locks?.request
+            ? navigator.locks.request('typequest-refresh', task)
+            : task());
+
+        const refreshOperation = withLock(async () => {
             try {
-                const response = await authService.refresh(refreshToken);
+                const currentToken = tokenStore.get() || refreshToken;
+                const response = await authService.refresh(currentToken);
 
                 // Do not restore a session if logout or another login occurred
                 // while the refresh request was in flight.
@@ -153,7 +161,7 @@ export function AuthProvider({children}) {
 
                 return false;
             }
-        })();
+        });
 
         refreshPromiseRef.current = refreshOperation;
 
@@ -237,6 +245,11 @@ export function AuthProvider({children}) {
 
         async function restoreSession() {
             try {
+                // Make sure the server is awake before spending the single-use refresh token.
+                if (tokenStore.get()) {
+                    await waitForServer({isCancelled: () => cancelled});
+                }
+
                 // Retry while the server wakes up instead of signing the user out.
                 for (let attempt = 0; attempt <= RESTORE_RETRY_DELAYS_MS.length; attempt += 1) {
                     if (!tokenStore.get() || cancelled) {
