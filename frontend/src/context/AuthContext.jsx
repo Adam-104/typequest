@@ -19,6 +19,8 @@ const AuthContext = createContext(null);
 // A sleeping or unreachable server (Render's free plan sleeps) must not sign anyone out.
 const TOKEN_REJECTED = new Set([400, 401, 403]);
 const RESTORE_RETRY_DELAYS_MS = [2000, 4000, 8000, 15000, 20000, 30000];
+const BACKGROUND_RETRY_EVERY_MS = 8000;
+const BACKGROUND_RETRY_MAX_MS = 10 * 60 * 1000;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // The access token carries the user's roles. This is only used to decide what
@@ -241,6 +243,7 @@ export function AuthProvider({children}) {
 
     useEffect(() => {
         let cancelled = false;
+        let backgroundTimer = null;
 
 
         async function restoreSession() {
@@ -269,12 +272,36 @@ export function AuthProvider({children}) {
                     setLoading(false);
                 }
             }
+
+            // Still not signed in although a saved login exists: the server is probably still
+            // starting. Keep trying quietly so the player is signed in as soon as it answers,
+            // instead of staying on the welcome page until they log in by hand.
+            if (!cancelled && !accessTokenRef.current && tokenStore.get()) {
+                const startedAt = Date.now();
+
+                backgroundTimer = setInterval(async () => {
+                    const done = cancelled
+                        || accessTokenRef.current
+                        || !tokenStore.get()
+                        || Date.now() - startedAt > BACKGROUND_RETRY_MAX_MS;
+
+                    if (done) {
+                        clearInterval(backgroundTimer);
+                        return;
+                    }
+
+                    if (await waitForServer({maxMs: 1, isCancelled: () => cancelled})) {
+                        await refreshSession();
+                    }
+                }, BACKGROUND_RETRY_EVERY_MS);
+            }
         }
 
         restoreSession();
 
         return () => {
             cancelled = true;
+            clearInterval(backgroundTimer);
         };
 
 
