@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 
 import {isSnowSeason, makeFlakes} from './season';
-import {isCalmPage} from './whatsNew';
+import {hasSeenRelease, isCalmPage, latestRelease, markReleaseSeen} from './whatsNew';
 
 describe('season', () => {
     it('snows from 1 December to 1 January only', () => {
@@ -23,5 +23,24 @@ describe('season', () => {
         expect(isCalmPage('/games/space-mission')).toBe(false);
         expect(isCalmPage('/learn/lesson/1-1')).toBe(false);
         expect(isCalmPage('/admin/users')).toBe(false);
+    });
+});
+
+describe('what\'s new releases', () => {
+    const a = {id: 'a'};
+    const b = {id: 'b'};
+
+    it('shows the newest release once per player', () => {
+        expect(latestRelease([b, a])).toBe(b);
+        expect(hasSeenRelease(1, b)).toBe(false);
+        markReleaseSeen(1, b);
+        expect(hasSeenRelease(1, b)).toBe(true);
+        expect(hasSeenRelease(2, b)).toBe(false);
+    });
+
+    it('shows again only when a newer release is added', () => {
+        markReleaseSeen(3, a);
+        expect(hasSeenRelease(3, a)).toBe(true);
+        expect(hasSeenRelease(3, b)).toBe(false);
     });
 });

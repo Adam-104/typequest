@@ -72,3 +72,19 @@
     margin-top: 12px !important;
     font-size: 0.85rem;
 }
+
+.wn-tag {
+    display: inline-block;
+    margin-right: 6px;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font: 700 0.65rem var(--font-ui);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    vertical-align: 1px;
+    color: #fff;
+}
+
+.wn-tag--new { background: #2f7a3e; }
+.wn-tag--improved { background: #2b5f9e; }
+.wn-tag--removed { background: #b3202a; }

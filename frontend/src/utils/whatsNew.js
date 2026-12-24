@@ -1,19 +1,27 @@
-// "What's new" card: shown once per player per release, after sign-in.
-export const RELEASE_ID = '2026-12-games-phone';
+import {RELEASES} from '../data/releases';
 
-const key = (userId) => `typequest.whatsNew.${RELEASE_ID}.${userId}`;
+// The card shows only the newest release, and only to a player who has not seen it.
+export const latestRelease = (releases = RELEASES) => releases[0] ?? null;
 
-export function hasSeenWhatsNew(userId) {
+const key = (userId) => `typequest.whatsNew.seen.${userId}`;
+const LEGACY_ID = '2026-12-games-phone'; // first version stored a per-release flag
+
+export function hasSeenRelease(userId, release) {
+    if (!release) return true;
+
     try {
-        return localStorage.getItem(key(userId)) === '1';
+        if (localStorage.getItem(key(userId)) === release.id) return true;
+        return release.id === LEGACY_ID && localStorage.getItem(`typequest.whatsNew.${LEGACY_ID}.${userId}`) === '1';
     } catch {
         return false;
     }
 }
 
-export function markWhatsNewSeen(userId) {
+export function markReleaseSeen(userId, release) {
+    if (!release) return;
+
     try {
-        localStorage.setItem(key(userId), '1');
+        localStorage.setItem(key(userId), release.id);
     } catch {
         // Private mode: the card may show again next time, which is harmless.
     }
@@ -23,18 +31,3 @@ export function markWhatsNewSeen(userId) {
 export function isCalmPage(pathname) {
     return !/^\/(games\/|learn\/lesson|practice|admin)/.test(pathname);
 }
-
-export const GAME_NEWS = [
-    ['🏎️', 'Typing Racer', 'A real 4-lane track with 3 rivals. 20 clean letters in a row fire nitro.'],
-    ['🧱', 'Word Survival', 'Words land as blocks in a tower. Clear them before it falls.'],
-    ['🚀', 'Space Mission', 'Type to fire your laser at enemies and beat the bosses.'],
-    ['🥷', 'Ninja Word Strike', 'Slice flying words, build a chain, never type a bomb.'],
-    ['✨', 'Previews and tips', 'Every game card shows a live preview and a one-line warning.'],
-];
-
-export const PHONE_NEWS = [
-    ['🎯', 'Key Match', 'Tap the key that matches the big letter.'],
-    ['🔤', 'Word Builder', 'Tap jumbled letters to spell the word.'],
-    ['🖐️', 'Finger Trainer', 'Learn which finger presses which key.'],
-    ['⚡', 'Quick Fire', 'Type short words before the bar runs out.'],
-];

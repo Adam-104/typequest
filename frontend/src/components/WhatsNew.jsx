@@ -3,14 +3,9 @@ import {createPortal} from 'react-dom';
 import {useLocation} from 'react-router-dom';
 
 import {useAuth} from '../context/AuthContext';
+import {TAG_LABELS} from '../data/releases';
 import {isSnowSeason} from '../utils/season';
-import {
-    GAME_NEWS,
-    PHONE_NEWS,
-    hasSeenWhatsNew,
-    isCalmPage,
-    markWhatsNewSeen,
-} from '../utils/whatsNew';
+import {hasSeenRelease, isCalmPage, latestRelease, markReleaseSeen} from '../utils/whatsNew';
 
 import '../styles/dialog.css';
 import '../styles/whats-new.css';
@@ -18,35 +13,39 @@ import '../styles/whats-new.css';
 function NewsList({items}) {
     return (
         <ul className="wn-list">
-            {items.map(([icon, title, text]) => (
+            {items.map(({icon, title, text, tag}) => (
                 <li key={title}>
                     <span className="wn-icon" aria-hidden="true">{icon}</span>
-                    <span><strong>{title}</strong> {text}</span>
+                    <span>
+                        {tag && <span className={`wn-tag wn-tag--${tag}`}>{TAG_LABELS[tag]}</span>}
+                        <strong>{title}</strong> {text}
+                    </span>
                 </li>
             ))}
         </ul>
     );
 }
 
+// Shown once per player for the newest entry in data/releases.js (major updates only).
 export default function WhatsNew() {
     const {user, isAuthenticated} = useAuth();
     const {pathname} = useLocation();
     const [open, setOpen] = useState(false);
-    const [tab, setTab] = useState('games');
+    const [tab, setTab] = useState(0);
     const titleId = useId();
     const closeRef = useRef(null);
     const userId = user?.userId;
+    const release = latestRelease();
 
     useEffect(() => {
-        if (isAuthenticated && userId != null && isCalmPage(pathname) && !hasSeenWhatsNew(userId)) {
-            setOpen(true);
-        }
-    }, [isAuthenticated, userId, pathname]);
+        if (!isAuthenticated || userId == null || !isCalmPage(pathname)) return;
+        if (!hasSeenRelease(userId, release)) setOpen(true);
+    }, [isAuthenticated, userId, pathname, release]);
 
     const close = useCallback(() => {
-        if (userId != null) markWhatsNewSeen(userId);
+        if (userId != null) markReleaseSeen(userId, release);
         setOpen(false);
-    }, [userId]);
+    }, [userId, release]);
 
     useEffect(() => {
         if (!open) return undefined;
@@ -60,9 +59,9 @@ export default function WhatsNew() {
         return () => window.removeEventListener('keydown', onKey);
     }, [open, close]);
 
-    if (!open) return null;
+    if (!open || !release) return null;
 
-    const festive = isSnowSeason();
+    const section = release.sections[tab] ?? release.sections[0];
 
     return createPortal(
         <div
@@ -73,40 +72,30 @@ export default function WhatsNew() {
             }}
         >
             <section className="dialog-card wn-card" role="dialog" aria-modal="true" aria-labelledby={titleId}>
-                {festive && <p className="wn-festive">🎄 Merry Christmas and a happy new year!</p>}
-                <h2 id={titleId}>What’s new in TypeQuest</h2>
-                <p className="wn-intro">Every game now plays differently, and phones get games of their own.</p>
+                {isSnowSeason() && <p className="wn-festive">🎄 Merry Christmas and a happy new year!</p>}
+                <h2 id={titleId}>{release.title}</h2>
+                {release.intro && <p className="wn-intro">{release.intro}</p>}
 
-                <div className="wn-tabs" role="tablist" aria-label="Update topics">
-                    <button
-                        type="button"
-                        role="tab"
-                        aria-selected={tab === 'games'}
-                        className={tab === 'games' ? 'is-on' : ''}
-                        onClick={() => setTab('games')}
-                    >
-                        Games
-                    </button>
-                    <button
-                        type="button"
-                        role="tab"
-                        aria-selected={tab === 'phone'}
-                        className={tab === 'phone' ? 'is-on' : ''}
-                        onClick={() => setTab('phone')}
-                    >
-                        On your phone
-                    </button>
-                </div>
+                {release.sections.length > 1 && (
+                    <div className="wn-tabs" role="tablist" aria-label="Update topics">
+                        {release.sections.map((s, i) => (
+                            <button
+                                key={s.label}
+                                type="button"
+                                role="tab"
+                                aria-selected={tab === i}
+                                className={tab === i ? 'is-on' : ''}
+                                onClick={() => setTab(i)}
+                            >
+                                {s.label}
+                            </button>
+                        ))}
+                    </div>
+                )}
 
                 <div role="tabpanel">
-                    {tab === 'games' ? (
-                        <NewsList items={GAME_NEWS}/>
-                    ) : (
-                        <>
-                            <NewsList items={PHONE_NEWS}/>
-                            <p className="wn-note">These four appear on the Games page when your screen is small.</p>
-                        </>
-                    )}
+                    <NewsList items={section.items}/>
+                    {section.note && <p className="wn-note">{section.note}</p>}
                 </div>
 
                 <div className="dialog-actions">
